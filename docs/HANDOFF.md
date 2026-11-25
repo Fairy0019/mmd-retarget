@@ -1,11 +1,11 @@
 # 交接说明
 
-> 状态：**v0.1.2 · M0–M2 完成，M3 头发可用，C4-B 布料工具已实现，M4 发布**。
+> 状态：**v0.1.2-dev（未打 tag）· M0–M2 完成，M3 头发可用，C4-B 300 帧未通过，M4 发布**。
 > M1：比例、承重、分窗脚锁、骨盆补偿、锚定平滑、脊柱链、手臂两骨 IK、间隙约束、twist。
 > M2：BVH 深度、severity、回归门槛、多机位/多点可见性、缩略图、contact sheet、
 > 可配置部位规则。
 > M3：头发骨链 PBD（侧/后分组）；裙摆 C4-A 权重工具（验收未通过）+
-> C4-B 布料代理 `tools/skirt_cloth.py`（5 帧冒烟通过，待 300 帧/视觉验收）。
+> C4-B 布料代理 `tools/skirt_cloth.py`（5 帧冒烟通过，300 帧验收未通过，见报告 34）。
 > M4：CLI/配置/QUICKSTART/demo/视觉验收。
 
 ## 1. 环境
@@ -67,10 +67,10 @@ src/mmd_retarget/
 
 **接下来**：
 
-1. **C4-B 布料代理**：`tools/skirt_cloth.py` 先跑 300 帧（quality 3），
-   用 `render_acceptance.py` 出 10 张图，与 C4-A/原始做 contact sheet；
-2. 通过后全片（quality 6）；不通过调 `--mass/--bending/--quality`，
-   不要回头改骨链参数；
+1. **C4-B 布料代理**：300 帧已失败（high 20>17，后段漂移，报告 34）；
+   下一步按报告 34 做结构性修复（碰撞代理精度、自碰撞、pin 组、分段锚定），
+   不要再调 `--mass/--bending/--quality`，也不要回头改骨链参数；
+2. 通过 300 帧后再跑全片（quality 6），并用 `render_acceptance.py` 做视觉验收；
 3. 布料结果与 `validate` 对照，确认 `leg-skirt` 的 high 不增加。
 
 ### 已知坑（务必先看）

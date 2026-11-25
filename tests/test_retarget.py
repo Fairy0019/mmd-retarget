@@ -171,6 +171,42 @@ def test_smooth_series_limits_step():
     assert out[-1] == pytest.approx((1.0, 0.0, 0.0))
 
 
+def test_foot_lock_smoothing_handles_more_than_30_drops():
+    """真实动作可能需要丢弃 30 个以上锁定窗口；不能有固定迭代上限。"""
+    from mmd_retarget.retarget import smooth_foot_lock
+
+    n = 80
+    frames = n * 2
+    contacts = [
+        {
+            "start": frame,
+            "end": frame,
+            "effector": "leftFoot",
+            "locked_chunks": [
+                [frame, frame, [0.0, 0.0, 0.0] if i % 2 == 0 else [0.2, 0.0, 0.0]]
+            ],
+        }
+        for i, frame in enumerate(range(0, frames, 2))
+    ]
+    motion = {
+        "frames": frames,
+        "contacts": contacts,
+        "translations": {
+            "leftFootIK": [
+                [0, 0.0, 0.0, 0.0],
+                [frames - 1, 0.0, 0.0, 0.0],
+            ]
+        },
+    }
+    profile = {"map": {"leftFootIK": "左足ＩＫ"}, "rest": {"左足ＩＫ": {"head": [0, 0, 0]}}}
+    stats = smooth_foot_lock(
+        motion, profile, {"smoothing": {"window": 1, "max_rate_m_per_frame": 0.01}}
+    )
+    assert stats["dropped_smoothing"] > 30
+    assert stats["unresolved_runs"] == 0
+    assert stats["max_after"] <= stats["rate"] + 1e-9
+
+
 def test_foot_lock_smoothing_reduces_jump():
     from mmd_retarget.retarget import smooth_foot_lock
 

@@ -173,8 +173,18 @@ def cmd_retarget(args: argparse.Namespace) -> int:
             f"smooth    : max step {smooth['max_before']:.3f} -> {smooth['max_after']:.3f} "
             f"units/frame (limit {smooth['rate']:.3f}); "
             f"ramp {smooth['ramped_frames']} frames, drop {smooth['dropped_smoothing']} chunks, "
+            f"unresolved {smooth.get('unresolved_runs', 0)}, "
             f"drift {smooth['locked_drift']:.2e}"
         )
+        if (
+            smooth.get("unresolved_runs", 0)
+            or smooth["max_after"] > smooth["rate"] * 1.001
+        ):
+            print(
+                "warning   : smoothing rate limit not met; "
+                "inspect locked windows or raise max_rate_m_per_frame",
+                file=sys.stderr,
+            )
     print("note      : M1 stage 5（比例 + 承重 + 脚锁 + 平滑 + 脊柱链 + 手臂 IK + 间隙 + twist）")
     print(f"written   : {args.out}")
     return 0

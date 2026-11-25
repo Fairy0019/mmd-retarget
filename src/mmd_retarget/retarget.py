@@ -1210,8 +1210,10 @@ def smooth_foot_lock(motion: dict, profile: dict, config: dict) -> dict:
         before = max((math.dist(dense[i], dense[i - 1]) for i in range(1, frames)), default=0.0)
         original = list(dense)
 
-        # 迭代：空隙不够长就再放弃一个相邻窗口
-        for _ in range(30):
+        # 迭代：空隙不够长就再放弃一个相邻窗口。
+        # 每次最多丢一个窗口，因此 len(kept) 次足够处理完；不能写死 30，
+        # 真实动作会出现 70+ 个需要丢弃的窗口。
+        for _ in range(len(kept) + 1):
             if not kept:
                 break
             mask = [False] * frames
@@ -1240,6 +1242,7 @@ def smooth_foot_lock(motion: dict, profile: dict, config: dict) -> dict:
                     elif left is not None:
                         victim = next((iv for iv in kept if iv[1] == a - 1), None)
                     if victim is None:
+                        stats["unresolved_runs"] += 1
                         break
                     kept.remove(victim)
                     dropped.add((victim[3], victim[4]))
