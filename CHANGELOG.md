@@ -5,6 +5,11 @@
 - 新增 `tools/skirt_cloth.py`：裙摆布料代理 → Q 骨烘焙（C4-B）
 - 避开 `bake_all` 连带烘焙 447 刚体 5640 帧 cache 的坑
 - 5 帧冒烟通过；300 帧验收未通过（报告 34），不进入全片
+- C4-B 工具新增结构参数：`--collision-distance` / `--collision-mode` /
+  `--pin-top-ratio` / `--self-collision`；裁掉链尾无权重骨（117→103）；
+  采样进度与耗时日志（报告 36）
+- C4-B 结构实验：15mm 间距 high 59→50，仍未达原始 17；pin20/q8 在本机
+  300 帧未完成；不进入全片（报告 36）
 - 修复 `smooth_foot_lock` 固定 30 次迭代上限：真实 5,640 帧动作
   最大步长 0.346 → 0.126（限速 0.130），报告 35
 - `pyproject.toml` 增加 `dev` extra（pytest），README 安装命令可用

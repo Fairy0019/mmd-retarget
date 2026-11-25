@@ -19,6 +19,11 @@
     blender -b scene.blend --python tools/skirt_cloth.py -- \
       --out scene_cloth.blend --start 1 --end 300
 
+    # 结构实验：碰撞间距 / pin 顶部 / 自碰撞 / 只保留下半身碰撞
+    blender -b scene.blend --python tools/skirt_cloth.py -- \
+      --out scene_cloth.blend --start 1 --end 300 \
+      --collision-distance 0.015 --pin-top-ratio 0.2 --self-collision
+
     # 只搭场景不烘（检查 pin/碰撞设置）
     blender -b scene.blend --python tools/skirt_cloth.py -- \
       --out scene_cloth.blend --dry-run
@@ -30,6 +35,7 @@ from __future__ import annotations
 import argparse
 import math
 import sys
+import time
 from pathlib import Path
 
 
@@ -47,6 +53,16 @@ def _args() -> argparse.Namespace:
     ap.add_argument("--bending", type=float, default=1.0)
     ap.add_argument("--collision-distance", type=float, default=0.005)
     ap.add_argument("--proxy-ratio", type=float, default=0.12, help="body collision decimate ratio")
+    ap.add_argument(
+        "--collision-mode", choices=["full", "lower"], default="full",
+        help="full body proxy, or lower body only (waist down; faster, ignores arms)",
+    )
+    ap.add_argument("--pin-weight", type=float, default=0.05, help="min Q_0 weight to pin")
+    ap.add_argument(
+        "--pin-top-ratio", type=float, default=0.0,
+        help="also pin this top fraction of skirt height (0..0.5)",
+    )
+    ap.add_argument("--self-collision", action="store_true", help="enable cloth self collision")
     ap.add_argument("--max-angle-deg", type=float, default=12.0, help="per-frame bone clamp")
     ap.add_argument("--dry-run", action="store_true", help="setup only, no bake/save")
     return ap.parse_args(argv)
@@ -147,30 +163,52 @@ def _make_proxy(src, name: str, mat_idx: set[int]):
     return proxy
 
 
-def _pin_group(proxy, arm, prefix: str) -> str:
-    """腰部 pin：优先 Q_0_* 权重，退化为裙片最高 12% 的顶点。"""
+def _pin_group(
+    proxy,
+    arm,
+    prefix: str,
+    min_weight: float = 0.05,
+    top_ratio: float = 0.0,
+) -> str:
+    """腰部 pin：Q_0_* 权重，可选再加裙片顶部比例。"""
     import bpy
 
     group = proxy.vertex_groups.new(name="cloth_pin")
     names = {g.index: g.name for g in proxy.vertex_groups}
-    pinned = 0
+    pinned: set[int] = set()
     for v in proxy.data.vertices:
         if any(
-            names.get(g.group, "").startswith(prefix + "0_") and g.weight > 0.05
+            names.get(g.group, "").startswith(prefix + "0_") and g.weight > min_weight
             for g in v.groups
         ):
-            group.add([v.index], 1.0, "REPLACE")
-            pinned += 1
-    if pinned == 0:
+            pinned.add(v.index)
+    q0_count = len(pinned)
+
+    if top_ratio > 0:
+        zs = [(proxy.matrix_world @ v.co).z for v in proxy.data.vertices]
+        if zs:
+            top = max(zs)
+            floor = top - (top - min(zs)) * min(0.5, top_ratio)
+            for v in proxy.data.vertices:
+                if (proxy.matrix_world @ v.co).z >= floor:
+                    pinned.add(v.index)
+
+    # 没有 Q_0 权重时退回顶部 12%
+    if not pinned:
         zs = [(proxy.matrix_world @ v.co).z for v in proxy.data.vertices]
         if zs:
             top = max(zs)
             floor = top - (top - min(zs)) * 0.12
             for v in proxy.data.vertices:
                 if (proxy.matrix_world @ v.co).z >= floor:
-                    group.add([v.index], 1.0, "REPLACE")
-                    pinned += 1
-    print(f"[cloth] pin vertices: {pinned}/{len(proxy.data.vertices)}")
+                    pinned.add(v.index)
+
+    for vi in pinned:
+        group.add([vi], 1.0, "REPLACE")
+    print(
+        f"[cloth] pin vertices: {len(pinned)}/{len(proxy.data.vertices)}"
+        f" (Q_0 {q0_count}, top {top_ratio:.2f})"
+    )
     return group.name
 
 
@@ -192,7 +230,7 @@ def _setup_cloth(proxy, pin_group: str, args, start: int, end: int):
     if cs is not None:
         for attr, value in (
             ("distance_min", args.collision_distance),
-            ("use_self_collision", False),
+            ("use_self_collision", args.self_collision),
         ):
             try:
                 setattr(cs, attr, value)
@@ -210,7 +248,12 @@ def _setup_cloth(proxy, pin_group: str, args, start: int, end: int):
     return mod
 
 
-def _collision_proxy(body, ratio: float, exclude_materials: set[int] | None = None):
+def _collision_proxy(
+    body,
+    ratio: float,
+    exclude_materials: set[int] | None = None,
+    z_max: float | None = None,
+):
     import bmesh
 
     proxy = body.copy()
@@ -220,16 +263,28 @@ def _collision_proxy(body, ratio: float, exclude_materials: set[int] | None = No
         col.objects.link(proxy)
     # 碰撞体不能包含裙子自身：否则布料在和自己的一份静态拷贝打架，
     # 会被顶回腰部/塌成一团（300 帧 quality 3 的首轮失败原因）。
-    if exclude_materials:
+    # z_max 用于只保留腰部以下：减少碰撞面，也避免手臂/头发把裙摆顶开。
+    if exclude_materials or z_max is not None:
         bm = bmesh.new()
         bm.from_mesh(proxy.data)
         bm.faces.ensure_lookup_table()
-        doomed = [f for f in bm.faces if f.material_index in exclude_materials]
+        doomed = set()
+        for f in bm.faces:
+            if exclude_materials and f.material_index in exclude_materials:
+                doomed.add(f)
+            elif z_max is not None and any(
+                (proxy.matrix_world @ v.co).z > z_max for v in f.verts
+            ):
+                doomed.add(f)
         if doomed:
-            bmesh.ops.delete(bm, geom=doomed, context="FACES")
+            bmesh.ops.delete(bm, geom=list(doomed), context="FACES")
         bm.to_mesh(proxy.data)
         bm.free()
         proxy.data.update()
+        print(
+            f"[cloth] collision proxy: removed {len(doomed)} faces"
+            f" (materials={bool(exclude_materials)}, z_max={z_max})"
+        )
     mod = proxy.modifiers.new("Decimate", "DECIMATE")
     mod.ratio = max(0.02, min(1.0, ratio))
     cm = proxy.modifiers.new("Collision", "COLLISION")
@@ -261,6 +316,42 @@ def _bone_chains(arm, prefix: str):
     return chains
 
 
+def _weighted_chains(proxy, chains):
+    """裁掉骨链首尾没有裙片权重的骨。
+
+    这个模型每条 Q 链的第 8 根（Q_7_j）没有裙子权重，甚至全身都没有。
+    对这些骨写旋转没有视觉收益，还会多出 14 根/帧的无效关键帧。
+    """
+    names = {g.index: g.name for g in proxy.vertex_groups}
+    weighted: set[str] = set()
+    for v in proxy.data.vertices:
+        for g in v.groups:
+            name = names.get(g.group, "")
+            if name and g.weight > 0.0:
+                weighted.add(name)
+    kept = []
+    dropped = []
+    trimmed = 0
+    for c in chains:
+        hits = [i for i, b in enumerate(c) if b in weighted]
+        if not hits:
+            dropped.append(c)
+            continue
+        # 只裁掉首尾没有权重的骨；中间骨保留，避免断链。
+        lo, hi = hits[0], hits[-1]
+        if lo != 0 or hi != len(c) - 1:
+            trimmed += len(c) - (hi - lo + 1)
+        kept.append(c[lo : hi + 1])
+    if dropped:
+        print(
+            f"[cloth] dropped {len(dropped)} unweighted chains: "
+            f"{', '.join(c[0] for c in dropped)}"
+        )
+    if trimmed:
+        print(f"[cloth] trimmed {trimmed} unweighted chain-end bones")
+    return kept
+
+
 def _sample_centroids(proxy, arm, chains, start: int, end: int):
     """两遍中的第一遍：每帧每根 Q 骨的顶点质心（armature space）。"""
     import bpy
@@ -279,8 +370,15 @@ def _sample_centroids(proxy, arm, chains, start: int, end: int):
     out: dict[str, list[tuple[float, float, float]]] = {
         b: [] for chain in chains for b in chain
     }
-    for f in frames:
+    t0 = time.monotonic()
+    for fi, f in enumerate(frames):
         scene.frame_set(f)
+        if fi % 30 == 0 or fi == len(frames) - 1:
+            print(
+                f"[cloth] sample frame {f} ({fi + 1}/{len(frames)}, "
+                f"{time.monotonic() - t0:.1f}s)",
+                flush=True,
+            )
         dg = bpy.context.evaluated_depsgraph_get()
         ev = proxy.evaluated_get(dg)
         me = ev.to_mesh()
@@ -386,11 +484,17 @@ def main() -> int:
     print(f"[cloth] body={body.name} skirt materials={sorted(mat_idx)}")
 
     proxy = _make_proxy(body, "SkirtCloth", mat_idx)
-    pin = _pin_group(proxy, arm, args.bones)
+    pin = _pin_group(
+        proxy, arm, args.bones, args.pin_weight, args.pin_top_ratio
+    )
     _setup_cloth(proxy, pin, args, start, end)
-    _collision_proxy(body, args.proxy_ratio, mat_idx)
+    z_max = None
+    if args.collision_mode == "lower":
+        z_max = max((proxy.matrix_world @ v.co).z for v in proxy.data.vertices) + 0.03
+        print(f"[cloth] lower-body collision, z_max={z_max:.3f}")
+    _collision_proxy(body, args.proxy_ratio, mat_idx, z_max=z_max)
 
-    chains = _bone_chains(arm, args.bones)
+    chains = _weighted_chains(proxy, _bone_chains(arm, args.bones))
     print(f"[cloth] chains={len(chains)} bones={sum(len(c) for c in chains)}")
     if not chains:
         print("error: no skirt bone chains", file=sys.stderr)

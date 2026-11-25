@@ -40,12 +40,22 @@ blender -b scene.blend --python tools/skirt_reweight.py -- \
 
 **目标**：用真正的布料壳替代裙片变形。
 
-**工具**：`tools/skirt_cloth.py`（报告 33）
+**工具**：`tools/skirt_cloth.py`（报告 33/34；结构选项见报告 36）
 
 ```bash
 blender -b scene.blend --python tools/skirt_cloth.py -- \
   --out scene_cloth.blend --start 1 --end 300 --quality 3
 ```
+
+结构相关参数：
+
+| 参数 | 作用 |
+|---|---|
+| `--collision-mode full/lower` | 全身碰撞代理 / 只保留腰部以下（实验） |
+| `--collision-distance` | 布料与碰撞体的最小间距 |
+| `--pin-top-ratio` | 在 Q_0 权重之外再 pin 裙片顶部比例 |
+| `--self-collision` | 开启布料自碰撞 |
+| `--proxy-ratio` | 身体碰撞代理的 decimate 比例 |
 
 **做法**
 
@@ -57,9 +67,10 @@ blender -b scene.blend --python tools/skirt_cloth.py -- \
 6. 两遍采样：先读每帧 Q 骨质心，再解算 Q 骨旋转写入 Action；
 7. 删除代理，保存 .blend（原网格由 Q 骨驱动）。
 
-**已验证**：5 帧冒烟（链路、Q 键、代理清理、范围恢复）。
+**已验证**：5 帧冒烟（链路、Q 键、代理清理、范围恢复）；
+300 帧验收**未通过**（报告 34：best high 20 > 原始 17，后段漂移）。
 
-**未验证**：300 帧/全片稳定性、视觉、参数调优、薄片隧穿、断点续跑。
+**未验证**：全片稳定性、视觉终验、薄片隧穿、断点续跑。
 
 ## 验收（两条路线共用）
 
@@ -68,12 +79,27 @@ blender -b scene.blend --python tools/skirt_cloth.py -- \
 - 裙摆轮廓在转身/抬腿时没有“贴腿”或“炸开”；
 - 与原始动作对比的 contact sheet 人工确认。
 
-## 实测结果（2026-10-25）
+## 实测结果
+
+**C4-A（2026-10-25）**
 
 - 权重转移 547/3,049 个裙片顶点；
 - `leg-skirt` high：原始 17 → C4-A 17（持平）→ C4-A+物理 17，max 58.57→61.25；
 - 视觉轮廓无变化，无接缝；
 - **路线 A 不能解决穿模**，只证明“权重不是主因”。
+
+**C4-B（2026-10-26）**
+
+- 300 帧 best 候选 q10/m0.02/b10：high 20 > 原始 17，可见 high 6；
+- 新 high 集中在 161–296，原始 high 与候选 high 完全不重叠；
+- 视觉可见褶皱、裙摆变短；**不进入全片**（报告 34）。
+
+**C4-B 结构修正（2026-11-26，报告 36）**
+
+- q3 基线 high 59；15 mm 碰撞间距降到 50、max 67.71→53.09，仍未达标；
+- pin 顶部 20% + 15 mm 与 q8/m0.02 + 15 mm 在 2 vCPU 上 300 帧未完成；
+- lower-body proxy 20 帧就出现 4 条 high，淘汰；
+- 结论：间距只能减深度，不能单独解决；下一步换更快机器跑 q10 或做分段锚定。
 
 ## 决定
 
