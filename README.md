@@ -12,6 +12,10 @@
 > **未完成项、已判负项、换机验证清单**：见 [`docs/STATUS.md`](docs/STATUS.md)。
 > C4-B 仍未完成，v0.1.2 不把裙摆算作已实现。
 >
+> **下一阶段路线（2026-12-01 04:19 CST）**：优先 **B 产品化**（Blender 工具化），
+> **A 技术攻坚**（Rest Pose / 裙摆物理 / 长序列 / 跨模型）保留 `research/*`
+> 实验分支。详见 [`docs/STATUS.md`](docs/STATUS.md) 第 5 节。
+>
 > - **M1**：比例缩放、承重/脚锁、骨盆补偿、脊柱链、手臂 IK + 间隙、twist、锚定平滑；
 > - **M2**：BVH 穿透检测、severity、CSV/JSON、多机位/多点可见性、缩略图、
 >   contact sheet、回归 diff + CI 门槛；

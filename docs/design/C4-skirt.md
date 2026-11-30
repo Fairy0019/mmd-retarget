@@ -103,6 +103,9 @@ blender -b scene.blend --python tools/skirt_cloth.py -- \
 
 > **状态**：C4-B 300 帧未通过，全片未跑，视觉未终验。换机验证清单见
 > [`docs/STATUS.md`](../STATUS.md)。
+>
+> **路线（2026-12-01 04:19 CST）**：C4-B 转入 `research/c4b` 实验分支，
+> 不再阻塞主线；主线优先做 Blender 产品化（路线 B）。
 
 ## 决定
 
