@@ -40,3 +40,5 @@
 | 36 | 2026-11-26 | C4-B 结构修正实验 | 15mm high 59→50；pin20/q8 未完成，仍未通过 |
 
 测试：`pytest -q` 103 passed。
+
+未完成项、已判负项和换机验证清单见 [`docs/STATUS.md`](../STATUS.md)。

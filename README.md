@@ -5,9 +5,12 @@
 把「为 A 体型编排的 VMD，套到 B 体型上」这件事，从**逐帧手调**变成
 **可复现的管线 + 可读的报告**。
 
-> 状态：**v0.1.2-dev**（未打 tag）。M0–M2 完成，M3 头发物理可用；
+> 状态：**v0.1.2（2026-12-01）**。M0–M2 完成，M3 头发物理可用；
 > 裙摆 C4-A 无收益、C4-B 300 帧验收未通过（报告 34），结构修正实验
 > 仍未通过（报告 36），不进入全片；M4 集成/文档完成。测试 **103 passed**。
+>
+> **未完成项、已判负项、换机验证清单**：见 [`docs/STATUS.md`](docs/STATUS.md)。
+> C4-B 仍未完成，v0.1.2 不把裙摆算作已实现。
 >
 > - **M1**：比例缩放、承重/脚锁、骨盆补偿、脊柱链、手臂 IK + 间隙、twist、锚定平滑；
 > - **M2**：BVH 穿透检测、severity、CSV/JSON、多机位/多点可见性、缩略图、
@@ -87,6 +90,7 @@ blender -b --python tools/blender_cli.py -- validate \
 
 | 文档 | 内容 |
 |---|---|
+| [docs/STATUS.md](docs/STATUS.md) | **当前状态、未实现/未完成、换机验证清单** |
 | [docs/QUICKSTART.md](docs/QUICKSTART.md) | 30 分钟跑通：命令、配置、排错 |
 | [docs/VISION.md](docs/VISION.md) | 问题、原则、分层设计 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 模块、数据模型、算法 |
@@ -96,6 +100,7 @@ blender -b --python tools/blender_cli.py -- validate \
 | [docs/design/C4-skirt.md](docs/design/C4-skirt.md) | 裙摆 C4 方案（权重转移 / 布料代理） |
 | [docs/plans/](docs/plans/2026-10-26-server-next.md) | **服务器下一步计划**（验收、C4、CI、跨模型、发布） |
 | [docs/reports/](docs/reports/README.md) | 阶段报告与实测数字 |
+| [docs/releases/v0.1.2.md](docs/releases/v0.1.2.md) | v0.1.2 发布说明 |
 | [configs/](configs/README.md) | retarget / physics / parts 配置模板 |
 
 ## 实测

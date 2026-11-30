@@ -1,6 +1,7 @@
 # 交接说明
 
-> 状态：**v0.1.2-dev（未打 tag）· M0–M2 完成，M3 头发可用，C4-B 300 帧未通过，M4 发布**。
+> 状态：**v0.1.2（2026-12-01）· M0–M2 完成，M3 头发可用，C4-B 300 帧未通过，M4 发布**。
+> **未完成项与换机验证清单：见 [`docs/STATUS.md`](STATUS.md)。**
 > M1：比例、承重、分窗脚锁、骨盆补偿、锚定平滑、脊柱链、手臂两骨 IK、间隙约束、twist。
 > M2：BVH 深度、severity、回归门槛、多机位/多点可见性、缩略图、contact sheet、
 > 可配置部位规则。
@@ -18,7 +19,7 @@
 | 素材 | `/root/mmd-vision/assets/`（私有，**不入库**） |
 
 ```bash
-.venv/bin/python -m pytest -q          # 69 passed
+.venv/bin/python -m pytest -q          # 103 passed
 .venv/bin/python tools/bench_vmd.py    # 140×5640, 约 3.4s
 ```
 

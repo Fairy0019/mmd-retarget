@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.2（未发布）— 2026-10-26
+## 0.1.2 — 2026-12-01
 
 - 新增 `tools/skirt_cloth.py`：裙摆布料代理 → Q 骨烘焙（C4-B）
 - 避开 `bake_all` 连带烘焙 447 刚体 5640 帧 cache 的坑
@@ -14,6 +14,8 @@
   最大步长 0.346 → 0.126（限速 0.130），报告 35
 - `pyproject.toml` 增加 `dev` extra（pytest），README 安装命令可用
 - 测试：**103 passed**
+- 发布说明：[`docs/releases/v0.1.2.md`](docs/releases/v0.1.2.md)；
+  未完成/换机清单：[`docs/STATUS.md`](docs/STATUS.md)
 
 ## 0.1.1 — 2026-10-25
 

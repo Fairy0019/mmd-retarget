@@ -101,6 +101,9 @@ blender -b scene.blend --python tools/skirt_cloth.py -- \
 - lower-body proxy 20 帧就出现 4 条 high，淘汰；
 - 结论：间距只能减深度，不能单独解决；下一步换更快机器跑 q10 或做分段锚定。
 
+> **状态**：C4-B 300 帧未通过，全片未跑，视觉未终验。换机验证清单见
+> [`docs/STATUS.md`](../STATUS.md)。
+
 ## 决定
 
 1. **先跑路线 A**：成本低、确定性高、可回滚（只改权重）；
