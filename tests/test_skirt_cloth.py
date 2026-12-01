@@ -89,3 +89,18 @@ def test_anchor_islands_keeps_fully_pinned_island_untouched():
     added, anchored = tool._anchor_islands(pinned, islands, zs)
     assert (added, anchored) == (0, 0)
     assert pinned == {0, 1}
+
+
+def test_self_distance_applied_when_enabled():
+    tool = _load_tool()
+    mod = _Modifier()
+    tool._apply_collision_settings(mod, 0.005, True, 0.003)
+    assert mod.collision_settings.use_self_collision is True
+    assert mod.collision_settings.self_distance_min == 0.003
+
+
+def test_self_distance_clamped():
+    tool = _load_tool()
+    mod = _Modifier()
+    tool._apply_collision_settings(mod, 0.005, True, 0.0001)
+    assert mod.collision_settings.self_distance_min == 0.001
