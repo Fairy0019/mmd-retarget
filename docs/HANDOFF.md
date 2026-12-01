@@ -80,7 +80,11 @@ src/mmd_retarget/
    pin 顶部 20% 与 q8/m0.02 在本机 300 帧未完成。下一步换更快机器跑
    q10/m0.02 + 15 mm，或做碰撞代理精度/分段锚定；不要再回头改骨链参数；
 2. 通过 300 帧后再跑全片（quality 6），并用 `render_acceptance.py` 做视觉验收；
-3. 布料结果与 `validate` 对照，确认 `leg-skirt` 的 high 不增加。
+3. 布料结果与 `validate` 对照，确认 `leg-skirt` 的 high 不增加；
+4. **覆盖范围（2026-12-01 10:03 CST）**：现有验证以女性角色为主
+   （薇斯纳、Lumine）；男性角色、裤装/长袍/铠甲等服饰大类尚未验证。
+   后续优先做通用层，必要时加男性 preset 或按服饰大类拆 preset；
+   详见 [`docs/STATUS.md`](STATUS.md) 第 6 节。
 
 ### 已知坑（务必先看）
 

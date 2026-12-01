@@ -16,6 +16,10 @@
 > **A 技术攻坚**（Rest Pose / 裙摆物理 / 长序列 / 跨模型）保留 `research/*`
 > 实验分支。详见 [`docs/STATUS.md`](docs/STATUS.md) 第 5 节。
 >
+> **覆盖范围备注（2026-12-01 10:03 CST）**：现有验证以女性角色为主；
+> 男性角色、裤装/长袍/铠甲等服饰大类尚未系统验证。后续优先做通用层，
+> 必要时加男性 preset 或按服饰大类拆 preset。见 STATUS 第 6 节。
+>
 > - **M1**：比例缩放、承重/脚锁、骨盆补偿、脊柱链、手臂 IK + 间隙、twist、锚定平滑；
 > - **M2**：BVH 穿透检测、severity、CSV/JSON、多机位/多点可见性、缩略图、
 >   contact sheet、回归 diff + CI 门槛；
