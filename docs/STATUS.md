@@ -1,4 +1,4 @@
-# 项目状态 · v0.1.2
+﻿# 项目状态 · v0.1.2
 
 - 发布日期：2026-12-01
 - 当前版本：`0.1.2`
@@ -108,7 +108,7 @@ blender -b q10_dist15.blend --python tools/blender_validate.py -- \
 > 经 2026-12-01 与 AI 的简单讨论，项目后续不再默认“继续死磕 C4-B”。
 > 现在有两条明显不同的路线；决定：**先走 B，A 保留实验分支。**
 
-### 路线 A：继续攻克技术难题
+### 技术攻坚路线：继续攻克技术难题
 
 重点：
 
@@ -122,7 +122,7 @@ blender -b q10_dist15.blend --python tools/blender_validate.py -- \
 
 验收：C4-B 300 帧 high ≤ 原始 17；全片可复现；跨模型矩阵不劣于基线。
 
-### 路线 B：转向产品化（优先）
+### 产品化路线（优先）
 
 把目前已经可用的 **M0–M2 + 头发物理** 做成更方便使用的 Blender 工具，
 降低普通 MMD 用户的使用门槛。
@@ -141,7 +141,7 @@ blender -b q10_dist15.blend --python tools/blender_validate.py -- \
 
 **实现进度（2026-12-02）**：MVP 已实现，见
 [`docs/BLENDER_TOOL.md`](BLENDER_TOOL.md) 和
-[报告 37](reports/37-blender-mvp.md)。
+[报告 39](reports/39-blender-mvp.md)。
 
 - [x] Blender 面板 / Operator；
 - [x] 文件级一键管线（profile → canonical → retarget → 头发物理 → final.vmd）；
@@ -154,7 +154,7 @@ blender -b q10_dist15.blend --python tools/blender_validate.py -- \
 - [ ] 30 分钟真实用户验收；
 - [ ] 图文教程 + 无版权示例。
 
-### 为什么先 B
+### 为什么先做产品化
 
 - 身体重定向 + 验收链已经实际可用，价值已经成立；
 - 裙摆只是单点难题，长期阻塞整个项目不划算；
@@ -214,7 +214,7 @@ blender -b q10_dist15.blend --python tools/blender_validate.py -- \
 ## 7. 相关文档
 
 - [Blender 工具文档](BLENDER_TOOL.md)
-- [报告 37：Blender 工具 MVP](reports/37-blender-mvp.md)
+- [报告 39：Blender 工具 MVP](reports/39-blender-mvp.md)
 - [报告 36：C4-B 结构实验](reports/36-c4b-structural.md)
 - [报告 35：平滑迭代上限修复](reports/35-smoothing-cap.md)
 - [C4 裙摆设计](design/C4-skirt.md)

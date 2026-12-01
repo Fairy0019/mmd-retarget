@@ -1,4 +1,4 @@
-# 交接说明
+﻿# 交接说明
 
 > 状态：**v0.1.2（2026-12-01）· M0–M2 完成，M3 头发可用，C4-B 300 帧未通过，M4 发布**。
 > **未完成项与换机验证清单：见 [`docs/STATUS.md`](STATUS.md)。**
@@ -65,11 +65,11 @@ src/mmd_retarget/
 **已完成验收**（v0.1.1，报告 21–32）：头发分组、根合并、morph 映射、插值保留、
 视觉验收、CI、跨模型、发布；**C4-A 未通过**。
 
-### 路线 B：产品化（主线，优先）
+### 产品化路线（主线，优先）
 
 **MVP 已实现（2026-12-02）**：`blender_addon/mmd_retarget_tools/`，
 见 [`docs/BLENDER_TOOL.md`](BLENDER_TOOL.md) 和
-[报告 37](reports/37-blender-mvp.md)。
+[报告 39](reports/39-blender-mvp.md)。
 
 1. Blender 面板 / Operator：选源模型、动作、目标模型、输出目录 → 一键
    `profile → canonical → retarget → 头发物理 → final.vmd`；
@@ -78,7 +78,7 @@ src/mmd_retarget/
 4. 已做：语义覆盖率/缺失骨预览、报告 summary；
    待做：预设下拉、30 分钟真实用户验收、图文教程/无版权示例。
 
-### 路线 A：技术攻坚（实验分支，不阻塞）
+### 技术攻坚路线（实验分支，不阻塞）
 
 1. **C4-B 布料代理**：300 帧已失败（high 20>17，后段漂移，报告 34）；
    结构实验（报告 36）里 15 mm 间距把 q3 high 59→50，仍不达标；

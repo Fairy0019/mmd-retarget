@@ -1,6 +1,6 @@
-# Blender 工具 · MMD Retarget Tools
+﻿# Blender 工具 · MMD Retarget Tools
 
-路线 B（产品化）的第一个 MVP：把已经可用的 **M0–M2 + 头发物理** 做成
+产品化路线的第一个 MVP：把已经可用的 **M0–M2 + 头发物理** 做成
 Blender 侧的一键入口，普通 MMD 用户不必手敲 CLI。
 
 > 范围：身体重定向 + 头发物理 + 穿模报告。
@@ -84,7 +84,7 @@ blender --command extension install-file -r user_default \
 - 男性角色、裤装/长袍/铠甲等服饰大类尚未验证（见 `docs/STATUS.md` 第 6 节）；
 - 4.2+ 扩展格式；旧版 Blender 需要手动改 `bl_info` 安装。
 
-## 5. 下一步（路线 B）
+## 5. 下一步（产品化）
 
 1. 把 **验证当前场景** 的报告做成面板内可读的 summary（high/visible high）；
 2. 加 profile 预览：显示 `mapped / semantic` 覆盖率，缺哪些骨；

@@ -1,9 +1,9 @@
-# 30 分钟跑通
+﻿# 30 分钟跑通
 
 > 目标：从零到「目标模型的 VMD + 可读的穿模报告」。
 > 不需要任何模型/动作素材入库；命令里的路径换成你自己的文件即可。
 >
-> **Blender 用户**：路线 B 的 Blender 面板见
+> **Blender 用户**：产品化路线的 Blender 面板见
 > [`docs/BLENDER_TOOL.md`](BLENDER_TOOL.md)，可以跳过本文的 CLI 步骤。
 
 ---
