@@ -45,6 +45,10 @@ def _args() -> argparse.Namespace:
     ap.add_argument("--blend", default=None, help="open this .blend first")
     ap.add_argument("--out", required=True, help="save the result .blend")
     ap.add_argument("--materials", default="裙,裙内", help="skirt material keywords")
+    ap.add_argument(
+        "--material-exact", action="store_true",
+        help="match material names exactly instead of substring",
+    )
     ap.add_argument("--bones", default="Q_", help="skirt bone prefix")
     ap.add_argument("--start", type=int, default=None, help="first frame (Blender frame)")
     ap.add_argument("--end", type=int, default=None, help="last frame (Blender frame)")
@@ -164,10 +168,16 @@ def _q_slerp(a, b, t):
     return tuple(a[i] * wa + b[i] * wb for i in range(4))
 
 
-def _skirt_material_indices(obj, keywords) -> set[int]:
+def _skirt_material_indices(obj, keywords, exact: bool = False) -> set[int]:
     idx = set()
     for i, slot in enumerate(obj.material_slots):
-        if slot.material and any(k in slot.material.name for k in keywords):
+        if not slot.material:
+            continue
+        name = slot.material.name
+        if exact:
+            if name in keywords:
+                idx.add(i)
+        elif any(k in name for k in keywords):
             idx.add(i)
     return idx
 
@@ -878,7 +888,10 @@ def main() -> int:
     meshes = [o for o in bpy.data.objects if o.type == "MESH"]
     arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     keywords = [k.strip() for k in args.materials.split(",") if k.strip()]
-    candidates = [(o, _skirt_material_indices(o, keywords)) for o in meshes]
+    candidates = [
+        (o, _skirt_material_indices(o, keywords, exact=args.material_exact))
+        for o in meshes
+    ]
     candidates = [(o, idx) for o, idx in candidates if idx]
     if not candidates:
         print("error: no skirt materials found", file=sys.stderr)
