@@ -64,6 +64,14 @@ def _args() -> argparse.Namespace:
     )
     ap.add_argument("--self-collision", action="store_true", help="enable cloth self collision")
     ap.add_argument("--max-angle-deg", type=float, default=12.0, help="per-frame bone clamp")
+    ap.add_argument(
+        "--segment", type=int, default=0,
+        help="frames per segment (0 = single pass); resets cloth each segment to stop drift",
+    )
+    ap.add_argument(
+        "--segment-blend", type=int, default=8,
+        help="crossfade frames at each segment start",
+    )
     ap.add_argument("--dry-run", action="store_true", help="setup only, no bake/save")
     return ap.parse_args(argv)
 
@@ -400,18 +408,29 @@ def _sample_centroids(proxy, arm, chains, start: int, end: int):
     return frames, out
 
 
-def _bake_bones(arm, chains, frames, centroids, max_angle_deg: float):
-    """第二遍：质心 → Q 骨旋转，写入当前 Action。"""
+def _solve_chunk(
+    arm, chains, frames, centroids, max_angle_deg: float,
+    prev_pose: dict[str, tuple] | None = None, blend: int = 0,
+):
+    """质心 → Q 骨旋转（不写关键帧）。
+
+    ``prev_pose`` 是上一段最后一帧的局部四元数；分段求解时用它做前
+    ``blend`` 帧的交叉淡入，避免每段起点跳变。
+    """
     import bpy
     from mathutils import Quaternion, Vector
 
     scene = bpy.context.scene
     rest = {b.name: b for b in arm.data.bones}
     limit = math.radians(max_angle_deg)
-    prev_local: dict[str, tuple | None] = {b: None for chain in chains for b in chain}
+    prev_local: dict[str, tuple | None] = {
+        b: (prev_pose or {}).get(b) for chain in chains for b in chain
+    }
+    out: dict[int, dict[str, tuple]] = {}
 
     for idx, f in enumerate(frames):
         scene.frame_set(f)
+        frame_rot: dict[str, tuple] = {}
         for chain in chains:
             root = chain[0]
             parent = rest[root].parent
@@ -447,16 +466,44 @@ def _bake_bones(arm, chains, frames, centroids, max_angle_deg: float):
                 q = (local.x, local.y, local.z, local.w)
                 if prev_local[bone] is not None and _q_angle(prev_local[bone], q) > limit:
                     q = _q_slerp(prev_local[bone], q, limit / _q_angle(prev_local[bone], q))
+                if prev_pose is not None and blend > 0 and idx < blend and bone in prev_pose:
+                    t = (idx + 1) / float(blend)
+                    q = _q_slerp(prev_pose[bone], q, t)
                 prev_local[bone] = q
-                pb = arm.pose.bones[bone]
-                pb.rotation_mode = "QUATERNION"
-                # Blender Quaternion 构造顺序是 (w, x, y, z)，这里 q 是 xyzw。
+                frame_rot[bone] = q
                 local = Quaternion((q[3], q[0], q[1], q[2]))
-                pb.rotation_quaternion = local
-                pb.keyframe_insert("rotation_quaternion", frame=f, group=bone)
                 pq = base @ local
                 parent_rest_q = R_rest_b
-    print(f"[cloth] baked {len(chains)} chains over {len(frames)} frames")
+        out[f] = frame_rot
+
+    last = {b: q for b, q in prev_local.items() if q is not None}
+    return out, last
+
+
+def _write_rotations(arm, rotations: dict[int, dict[str, tuple]]):
+    """把 (frame, bone) 旋转写入当前 Action。"""
+    import bpy
+    from mathutils import Quaternion
+
+    scene = bpy.context.scene
+    act = arm.animation_data.action if arm.animation_data else None
+    if act is not None:
+        paths = {
+            f'pose.bones["{bone}"].rotation_quaternion'
+            for frame_rot in rotations.values()
+            for bone in frame_rot
+        }
+        for fc in list(act.fcurves):
+            if fc.data_path in paths:
+                act.fcurves.remove(fc)
+    for f in sorted(rotations):
+        scene.frame_set(f)
+        for bone, q in rotations[f].items():
+            pb = arm.pose.bones[bone]
+            pb.rotation_mode = "QUATERNION"
+            pb.rotation_quaternion = Quaternion((q[3], q[0], q[1], q[2]))
+            pb.keyframe_insert("rotation_quaternion", frame=f, group=bone)
+    print(f"[cloth] wrote {sum(len(v) for v in rotations.values())} bone keys")
 
 
 def main() -> int:
@@ -504,12 +551,48 @@ def main() -> int:
         print("[cloth] dry-run: setup only")
         return 0
 
-    # 注意：不用 bake_all。这个模型有 447 个 Child Of 刚体，场景里还有一个
-    # 5640 帧的 rigid body cache，bake_all 会连它一起烘。布料在顺序帧推进时
-    # 会自己填充内存 cache，采样一遍即可。
-    print("[cloth] sampling (sequential frame stepping drives the cloth) ...")
-    frames, centroids = _sample_centroids(proxy, arm, chains, start, end)
-    _bake_bones(arm, chains, frames, centroids, args.max_angle_deg)
+    if args.segment and args.segment > 0:
+        seg = max(2, int(args.segment))
+        rotations: dict[int, dict[str, tuple]] = {}
+        prev_pose = None
+        f = start
+        while f <= end:
+            e = min(end, f + seg - 1)
+            scene.frame_start, scene.frame_end = f, e
+            if f != start:
+                proxy = _make_proxy(body, "SkirtCloth", mat_idx)
+                pin = _pin_group(proxy, arm, args.bones, args.pin_weight, args.pin_top_ratio)
+                _setup_cloth(proxy, pin, args, f, e)
+                _collision_proxy(body, args.proxy_ratio, mat_idx, z_max=z_max)
+                seg_chains = _weighted_chains(proxy, _bone_chains(arm, args.bones))
+            else:
+                seg_chains = chains
+            print(f"[cloth] segment {f}..{e} chains={len(seg_chains)}")
+            frames, cents = _sample_centroids(proxy, arm, seg_chains, f, e)
+            chunk, prev_pose = _solve_chunk(
+                arm, seg_chains, frames, cents, args.max_angle_deg,
+                prev_pose=prev_pose,
+                blend=args.segment_blend if prev_pose else 0,
+            )
+            rotations.update(chunk)
+            for name in ("SkirtCloth", "BodyCollision"):
+                ob = bpy.data.objects.get(name)
+                if ob is not None:
+                    bpy.data.objects.remove(ob, do_unlink=True)
+            f = e + 1
+        _write_rotations(arm, rotations)
+        print(
+            f"[cloth] segmented: {len(rotations)} frames, "
+            f"segment {seg}, blend {args.segment_blend}"
+        )
+    else:
+        # 注意：不用 bake_all。这个模型有 447 个 Child Of 刚体，场景里还有一个
+        # 5640 帧的 rigid body cache，bake_all 会连它一起烘。布料在顺序帧推进时
+        # 会自己填充内存 cache，采样一遍即可。
+        print("[cloth] sampling (sequential frame stepping drives the cloth) ...")
+        frames, centroids = _sample_centroids(proxy, arm, chains, start, end)
+        rotations, _ = _solve_chunk(arm, chains, frames, centroids, args.max_angle_deg)
+        _write_rotations(arm, rotations)
 
     # 布料代理只用于采样；成品由 Q 骨驱动原网格。删掉代理，避免渲染时重复模拟。
     for name in ("SkirtCloth", "BodyCollision"):
