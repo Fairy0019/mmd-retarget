@@ -38,6 +38,7 @@
 | 8 | Blender 端 CI | **未实现** | GitHub Actions 只跑纯 Python；Blender/MMD Tools 未上 CI | `.github/workflows/tests.yml` |
 | 9 | 全片 Blender 穿模回归 | **未完成** | `tools/ci_physics.sh` 只覆盖 900 帧 | 报告 28 |
 | 10 | C4-B 视觉/轮廓验收工具链 | **未完成** | 有 `render_acceptance.py`，未接入 C4-B 判定 | 工具已有，流程未定 |
+| 11 | 模型间隙阶段性试验 | **已完成** | 裙摆 +2.5 cm：刚性裙 high 77→20；加布料反而 165，说明布料管线本身是瓶颈 | 报告 38 |
 
 ### 已判负，不要重复
 
