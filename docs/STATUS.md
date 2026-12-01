@@ -3,6 +3,9 @@
 - 发布日期：2026-12-01
 - 当前版本：`0.1.2`
 - 一句话：**M0–M2 + M4 可用；M3 头发可用；裙摆 C4-B 未通过，未进入全片。**
+- 2026-12-01 起三线分开：**A（主线）** `research/a-rigid-skirt`；
+  B（副线，三次未通过）`research/b-cloth-rebuild`；C（独立）`research/qbone`。
+  详见 [`docs/PLAN.md`](PLAN.md)。
 
 > 标记约定：
 > **未实现** = 还没有代码/功能；
