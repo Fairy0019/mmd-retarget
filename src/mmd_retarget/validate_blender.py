@@ -60,19 +60,26 @@ def _prepare_parts(obj, arm, rules):
 
     materials = obj.data.materials
     for poly in obj.data.polygons:
-        if len(poly.vertices) != 3:
+        vs = tuple(poly.vertices)
+        if len(vs) < 3:
             continue
         mat = materials[poly.material_index] if poly.material_index < len(materials) else None
         part = classify_material(mat.name, rules) if mat else None
         if part is None:
             votes = Counter(
                 classify_bone(dominant[i], rules)
-                for i in poly.vertices
+                for i in vs
                 if dominant[i] is not None
             )
             part = votes.most_common(1)[0][0] if votes else None
-        if part:
-            parts.setdefault(part, []).append(tuple(poly.vertices))
+        if not part:
+            continue
+        # 四边形/多边形按扇形三角化；旧代码只收三角形，程序化裙片会被漏掉。
+        if len(vs) == 3:
+            tris = [vs]
+        else:
+            tris = [(vs[0], vs[i], vs[i + 1]) for i in range(1, len(vs) - 1)]
+        parts.setdefault(part, []).extend(tris)
     return parts
 
 
