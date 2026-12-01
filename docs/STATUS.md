@@ -3,6 +3,9 @@
 - 发布日期：2026-12-01
 - 当前版本：`0.1.2`
 - 一句话：**M0–M2 + M4 可用；M3 头发可用；裙摆 C4-B 未通过，未进入全片。**
+- 2026-12-01 起三线分开：**A（主线）** `research/a-rigid-skirt`；
+  B（副线，三次未通过）`research/b-cloth-rebuild`；C（独立）`research/qbone`。
+  详见 [`docs/PLAN.md`](PLAN.md)。
 
 > 标记约定：
 > **未实现** = 还没有代码/功能；
@@ -38,6 +41,7 @@
 | 8 | Blender 端 CI | **未实现** | GitHub Actions 只跑纯 Python；Blender/MMD Tools 未上 CI | `.github/workflows/tests.yml` |
 | 9 | 全片 Blender 穿模回归 | **未完成** | `tools/ci_physics.sh` 只覆盖 900 帧 | 报告 28 |
 | 10 | C4-B 视觉/轮廓验收工具链 | **未完成** | 有 `render_acceptance.py`，未接入 C4-B 判定 | 工具已有，流程未定 |
+| 11 | 模型间隙阶段性试验 | **已完成** | 裙摆 +2.5 cm：刚性裙 high 77→20；加布料反而 165，说明布料管线本身是瓶颈 | 报告 38 |
 
 ### 已判负，不要重复
 

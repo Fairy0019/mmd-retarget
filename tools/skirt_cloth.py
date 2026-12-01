@@ -67,6 +67,18 @@ def _args() -> argparse.Namespace:
         help="also pin this top fraction of skirt height (0..0.5)",
     )
     ap.add_argument("--self-collision", action="store_true", help="enable cloth self collision")
+    ap.add_argument(
+        "--self-distance", type=float, default=0.015,
+        help="self-collision distance (default 0.015)",
+    )
+    ap.add_argument(
+        "--collision-thickness", type=float, default=0.01,
+        help="collision proxy shell thickness (default 0.01)",
+    )
+    ap.add_argument(
+        "--no-collision", action="store_true",
+        help="debug: skip the body collision proxy",
+    )
     ap.add_argument("--max-angle-deg", type=float, default=12.0, help="per-frame bone clamp")
     ap.add_argument(
         "--segment", type=int, default=0,
@@ -289,7 +301,9 @@ def _pin_group(
     return group.name
 
 
-def _apply_collision_settings(mod, distance: float, self_collision: bool) -> None:
+def _apply_collision_settings(
+    mod, distance: float, self_collision: bool, self_distance: float = 0.015
+) -> None:
     """把碰撞间距写到 ClothModifier.collision_settings。
 
     注意：这个结构挂在 **modifier** 上，不在 `mod.settings`（ClothSettings）
@@ -304,9 +318,13 @@ def _apply_collision_settings(mod, distance: float, self_collision: bool) -> Non
         raise RuntimeError("cloth modifier has no collision_settings")
     cs.distance_min = distance
     cs.use_self_collision = self_collision
+    if self_collision:
+        cs.self_distance_min = max(0.001, min(0.1, self_distance))
+    sd = getattr(cs, "self_distance_min", 0.0)
     print(
         f"[cloth] collision distance {cs.distance_min:.4f}, "
-        f"self={bool(cs.use_self_collision)}"
+        f"self={bool(cs.use_self_collision)} "
+        f"self_dist={sd:.4f}"
     )
 
 
@@ -327,7 +345,9 @@ def _setup_cloth(proxy, pin_group: str, args, start: int, end: int):
             setattr(s, attr, value)
         except Exception as exc:
             print(f"[cloth] warn: {attr} -> {exc}")
-    _apply_collision_settings(mod, args.collision_distance, args.self_collision)
+    _apply_collision_settings(
+        mod, args.collision_distance, args.self_collision, args.self_distance
+    )
     # modifiers.new() 默认追加在末尾，即 Armature 之后，保持不动
     # 布料 cache 范围要显式设，否则 bake_all 会按场景默认范围（可能是全片）跑。
     try:
@@ -346,6 +366,7 @@ def _collision_proxy(
     exclude_materials: set[int] | None = None,
     z_max: float | None = None,
     friction: float = 5.0,
+    thickness: float = 0.01,
 ):
     import bmesh
 
@@ -382,8 +403,8 @@ def _collision_proxy(
     mod.ratio = max(0.02, min(1.0, ratio))
     cm = proxy.modifiers.new("Collision", "COLLISION")
     try:
-        cm.settings.thickness_outer = 0.01
-        cm.settings.thickness_inner = 0.005
+        cm.settings.thickness_outer = thickness
+        cm.settings.thickness_inner = thickness * 0.5
         cm.settings.cloth_friction = friction
     except Exception as exc:
         print(f"[cloth] warn collision: {exc}")
@@ -874,7 +895,11 @@ def main() -> int:
     if args.collision_mode == "lower":
         z_max = max((proxy.matrix_world @ v.co).z for v in proxy.data.vertices) + 0.03
         print(f"[cloth] lower-body collision, z_max={z_max:.3f}")
-    _collision_proxy(body, args.proxy_ratio, mat_idx, z_max=z_max, friction=args.friction)
+    if not args.no_collision:
+        _collision_proxy(
+                        body, args.proxy_ratio, mat_idx, z_max=z_max,
+                        friction=args.friction, thickness=args.collision_thickness,
+                    )
 
     chains = _weighted_chains(proxy, _bone_chains(arm, args.bones))
     print(f"[cloth] chains={len(chains)} bones={sum(len(c) for c in chains)}")
@@ -900,7 +925,11 @@ def main() -> int:
                 proxy = _make_proxy(body, "SkirtCloth", mat_idx)
                 pin = _pin_group(proxy, arm, args.bones, args.pin_weight, args.pin_top_ratio)
                 _setup_cloth(proxy, pin, args, f, e)
-                _collision_proxy(body, args.proxy_ratio, mat_idx, z_max=z_max, friction=args.friction)
+                if not args.no_collision:
+                    _collision_proxy(
+                        body, args.proxy_ratio, mat_idx, z_max=z_max,
+                        friction=args.friction, thickness=args.collision_thickness,
+                    )
                 seg_chains = _weighted_chains(proxy, _bone_chains(arm, args.bones))
             else:
                 seg_chains = chains
