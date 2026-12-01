@@ -67,11 +67,16 @@ src/mmd_retarget/
 
 ### 路线 B：产品化（主线，优先）
 
-1. 设计 Blender 面板 / Operator：选模型、动作、配置 → 一键
-   `retarget + physics + validate`；
-2. 自动生成 profile / canonical / 预设，报告可视化；
-3. 安装包、教程、无版权示例；
-4. 验收：普通 MMD 用户 30 分钟内完成一次重定向 + 验收，不手敲 CLI。
+**MVP 已实现（2026-12-02）**：`blender_addon/mmd_retarget_tools/`，
+见 [`docs/BLENDER_TOOL.md`](BLENDER_TOOL.md) 和
+[报告 37](reports/37-blender-mvp.md)。
+
+1. Blender 面板 / Operator：选源模型、动作、目标模型、输出目录 → 一键
+   `profile → canonical → retarget → 头发物理 → final.vmd`；
+2. 独立 Blender 进程验证，不重置当前场景；支持导入结果预览；
+3. 安装 zip：`python tools/build_blender_extension.py`；
+4. 已做：语义覆盖率/缺失骨预览、报告 summary；
+   待做：预设下拉、30 分钟真实用户验收、图文教程/无版权示例。
 
 ### 路线 A：技术攻坚（实验分支，不阻塞）
 

@@ -139,6 +139,21 @@ blender -b q10_dist15.blend --python tools/blender_validate.py -- \
 验收：普通 MMD 用户按教程 **30 分钟内**完成一次身体重定向 + 验收，
 不需要手敲 CLI。
 
+**实现进度（2026-12-02）**：MVP 已实现，见
+[`docs/BLENDER_TOOL.md`](BLENDER_TOOL.md) 和
+[报告 37](reports/37-blender-mvp.md)。
+
+- [x] Blender 面板 / Operator；
+- [x] 文件级一键管线（profile → canonical → retarget → 头发物理 → final.vmd）；
+- [x] 独立 Blender 进程验证（不重置当前场景）；
+- [x] 导入结果到当前场景；
+- [x] 安装 zip 构建脚本 `tools/build_blender_extension.py`；
+- [x] profile 覆盖率预览 / 缺失语义提示（89/97，缺 8）；
+- [x] 报告面板内 summary（records / high / visible high / max）；
+- [ ] 预设下拉（默认 / 小体型 / 大体型 / 男性待验证）；
+- [ ] 30 分钟真实用户验收；
+- [ ] 图文教程 + 无版权示例。
+
 ### 为什么先 B
 
 - 身体重定向 + 验收链已经实际可用，价值已经成立；
@@ -198,6 +213,8 @@ blender -b q10_dist15.blend --python tools/blender_validate.py -- \
 
 ## 7. 相关文档
 
+- [Blender 工具文档](BLENDER_TOOL.md)
+- [报告 37：Blender 工具 MVP](reports/37-blender-mvp.md)
 - [报告 36：C4-B 结构实验](reports/36-c4b-structural.md)
 - [报告 35：平滑迭代上限修复](reports/35-smoothing-cap.md)
 - [C4 裙摆设计](design/C4-skirt.md)

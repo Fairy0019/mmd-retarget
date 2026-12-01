@@ -2,6 +2,9 @@
 
 > 目标：从零到「目标模型的 VMD + 可读的穿模报告」。
 > 不需要任何模型/动作素材入库；命令里的路径换成你自己的文件即可。
+>
+> **Blender 用户**：路线 B 的 Blender 面板见
+> [`docs/BLENDER_TOOL.md`](BLENDER_TOOL.md)，可以跳过本文的 CLI 步骤。
 
 ---
 
@@ -20,8 +23,8 @@ cd mmd-retarget
 python -m venv .venv
 . .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                 # 95 passed
-mmd-retarget --version    # mmd-retarget 0.1.0
+pytest -q                 # 103 passed
+mmd-retarget --version    # mmd-retarget 0.1.2
 ```
 
 如果 `mmd-retarget` 不在 PATH，用 `python -m mmd_retarget`。

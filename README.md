@@ -20,6 +20,10 @@
 > 男性角色、裤装/长袍/铠甲等服饰大类尚未系统验证。后续优先做通用层，
 > 必要时加男性 preset 或按服饰大类拆 preset。见 STATUS 第 6 节。
 >
+> **路线 B MVP（2026-12-02）**：Blender 面板已可用，支持一键
+> `profile → canonical → retarget → 头发物理 → final.vmd`，以及独立进程
+> 穿模验证。见 [`docs/BLENDER_TOOL.md`](docs/BLENDER_TOOL.md)。
+>
 > - **M1**：比例缩放、承重/脚锁、骨盆补偿、脊柱链、手臂 IK + 间隙、twist、锚定平滑；
 > - **M2**：BVH 穿透检测、severity、CSV/JSON、多机位/多点可见性、缩略图、
 >   contact sheet、回归 diff + CI 门槛；
@@ -100,6 +104,7 @@ blender -b --python tools/blender_cli.py -- validate \
 |---|---|
 | [docs/STATUS.md](docs/STATUS.md) | **当前状态、未实现/未完成、换机验证清单** |
 | [docs/QUICKSTART.md](docs/QUICKSTART.md) | 30 分钟跑通：命令、配置、排错 |
+| [docs/BLENDER_TOOL.md](docs/BLENDER_TOOL.md) | **Blender 面板：安装、一键管线、验证** |
 | [docs/VISION.md](docs/VISION.md) | 问题、原则、分层设计 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 模块、数据模型、算法 |
 | [docs/PLAN.md](docs/PLAN.md) | 里程碑与验收标准 |

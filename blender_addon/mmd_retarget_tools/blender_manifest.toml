@@ -1,0 +1,22 @@
+schema_version = "1.0.0"
+
+id = "mmd_retarget_tools"
+version = "0.1.0"
+name = "MMD Retarget Tools"
+tagline = "One-click MMD retarget, hair physics and clipping report"
+maintainer = "Fairy0019"
+type = "add-on"
+
+website = "https://github.com/Fairy0019/mmd-retarget"
+tags = ["Animation", "Rigging", "Import-Export"]
+
+blender_version_min = "4.2.0"
+
+license = ["SPDX:GPL-3.0-or-later"]
+copyright = ["2026 Fairy0019"]
+
+[permissions]
+files = "Read PMX/VMD inputs and write profiles, canonical motion, VMD and validation reports"
+
+[build]
+paths_exclude_pattern = ["__pycache__/", ".venv/"]

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- 新增 `src/mmd_retarget/pipeline.py`：文件级一键管线（profile → canonical
+  → retarget → 头发物理 → final.vmd + `run.json`）
+- 新增 `blender_addon/mmd_retarget_tools/`：Blender 面板/Operator，
+  支持一键管线、独立进程穿模验证、结果导入；路线 B MVP
+- 新增 `tools/build_blender_extension.py`：构建可安装扩展 zip
+- 新增 `docs/BLENDER_TOOL.md`：安装、使用、30 分钟验收清单
+- 测试：**103 passed**
+
 ## 0.1.2 — 2026-12-01
 
 - 新增 `tools/skirt_cloth.py`：裙摆布料代理 → Q 骨烘焙（C4-B）
