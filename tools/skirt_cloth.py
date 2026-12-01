@@ -220,6 +220,27 @@ def _pin_group(
     return group.name
 
 
+def _apply_collision_settings(mod, distance: float, self_collision: bool) -> None:
+    """把碰撞间距写到 ClothModifier.collision_settings。
+
+    注意：这个结构挂在 **modifier** 上，不在 `mod.settings`（ClothSettings）
+    上。旧代码从 settings 上 getattr 取不到，返回 None 后静默跳过，导致
+    `--collision-distance` 从 0.005 到 0.05 结果逐位相同（bug 012）。
+    这里取不到就直接报错，不再静默。
+    """
+    cs = getattr(mod, "collision_settings", None)
+    if cs is None:
+        cs = getattr(getattr(mod, "settings", None), "collision_settings", None)
+    if cs is None:
+        raise RuntimeError("cloth modifier has no collision_settings")
+    cs.distance_min = distance
+    cs.use_self_collision = self_collision
+    print(
+        f"[cloth] collision distance {cs.distance_min:.4f}, "
+        f"self={bool(cs.use_self_collision)}"
+    )
+
+
 def _setup_cloth(proxy, pin_group: str, args, start: int, end: int):
     mod = proxy.modifiers.new("Cloth", "CLOTH")
     s = mod.settings
@@ -234,16 +255,7 @@ def _setup_cloth(proxy, pin_group: str, args, start: int, end: int):
             setattr(s, attr, value)
         except Exception as exc:
             print(f"[cloth] warn: {attr} -> {exc}")
-    cs = getattr(s, "collision_settings", None)
-    if cs is not None:
-        for attr, value in (
-            ("distance_min", args.collision_distance),
-            ("use_self_collision", args.self_collision),
-        ):
-            try:
-                setattr(cs, attr, value)
-            except Exception as exc:
-                print(f"[cloth] warn collision: {attr} -> {exc}")
+    _apply_collision_settings(mod, args.collision_distance, args.self_collision)
     # modifiers.new() 默认追加在末尾，即 Armature 之后，保持不动
     # 布料 cache 范围要显式设，否则 bake_all 会按场景默认范围（可能是全片）跑。
     try:

@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased — `research/c4b`
+
+- 修复 **bug 012**：`--collision-distance` / `--self-collision` 写错了对象
+  （`ClothSettings` 无 `collision_settings`），从工具第一版起就是空开关；
+  历史“5 mm / 15 mm”结论作废（报告 34/36）
+- `_apply_collision_settings` 每次打印读回值；取不到结构直接报错；
+  新增 3 条纯 Python 回归测试
+- `skirt_cloth` 采样结束后统一写键，消除“边采样边写 Q 键 → 反向驱动
+  布料代理”的反馈环
+- 新增 `--segment` / `--segment-blend` 长序列分段/锚定；300 帧未通过
+  （high 17→31，可见 high 17→15，报告 37）
+- 本机 Blender 5.2.2 复跑 q10 300 帧（约 5.5 分钟）；服务器报告 34
+  的 q10 数字无法复现（报告 37）
+- 测试：**106 passed**
+
 ## 0.1.2 — 2026-12-01
 
 - 新增 `tools/skirt_cloth.py`：裙摆布料代理 → Q 骨烘焙（C4-B）

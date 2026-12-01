@@ -30,6 +30,9 @@
 | [007](007-leg-ik-vs-fk.md) | 腿是 IK 驱动，不能用 FK 推脚踝 | **极高** | 已修 | 接触检测、脚锁、腿 IK |
 | [008](008-root-merge-requires-center.md) | root 合并要求 センター 先有位移 | 高 | 已修 | 纯 グルーブ/全ての親 动作、根运动 |
 | [009](009-physics-skirt-flag-noop.md) | `physics --skirt` 是空开关 | 高 | 已修 | CLI 物理实验、报告 17 数据来源 |
+| [010](010-cloth-quaternion-space.md) | 布料烘焙四元数顺序/空间混用 | **极高** | 已修 | C4-B 全部 Q 骨输出、裙子消失 |
+| [011](011-cloth-collision-includes-skirt.md) | 碰撞代理包含裙片自身 | 高 | 已修 | C4-B 全部结果、裙摆塌回腰部 |
+| [012](012-cloth-collision-distance-noop.md) | `--collision-distance` / `--self-collision` 空开关 | 高 | 已修 | 报告 34/36 全部“间距”结论、报告 37 |
 
 严重度按“错了会不会静默产生错误结果”排；能直接崩的反而低。
 
