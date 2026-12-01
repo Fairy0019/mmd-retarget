@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 # SPDX-License-Identifier: GPL-3.0-or-later
 """C4-B：裙摆布料代理 → 烘焙回 Q 骨。
 
@@ -51,6 +51,10 @@ def _args() -> argparse.Namespace:
     ap.add_argument("--quality", type=int, default=6, help="cloth quality (3-10)")
     ap.add_argument("--mass", type=float, default=0.2)
     ap.add_argument("--bending", type=float, default=1.0)
+    ap.add_argument(
+        "--stiffness", type=float, default=15.0,
+        help="tension/compression/shear stiffness (default 15, Blender default)",
+    )
     ap.add_argument("--collision-distance", type=float, default=0.005)
     ap.add_argument("--proxy-ratio", type=float, default=0.12, help="body collision decimate ratio")
     ap.add_argument(
@@ -73,6 +77,14 @@ def _args() -> argparse.Namespace:
         help="crossfade frames at each segment start",
     )
     ap.add_argument("--dry-run", action="store_true", help="setup only, no bake/save")
+    ap.add_argument(
+        "--friction", type=float, default=5.0,
+        help="cloth friction against the collision proxy (default 5.0)",
+    )
+    ap.add_argument(
+        "--fidelity", action="store_true",
+        help="after baking, report centroid error vs simulated cloth (mm)",
+    )
     return ap.parse_args(argv)
 
 
@@ -165,10 +177,36 @@ def _make_proxy(src, name: str, mat_idx: set[int]):
     doomed = [f for f in bm.faces if f.material_index not in mat_idx]
     if doomed:
         bmesh.ops.delete(bm, geom=doomed, context="FACES")
+    # MMD 网格按法线/UV 拆点：不焊接的话布料是一堆互不相连的三角形，
+    # 没有弹簧约束，2 秒内就会被重力拉散（包围盒 0.33 → 8.2 单位）。
+    bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=1e-5)
     bm.to_mesh(proxy.data)
     bm.free()
     proxy.data.update()
+    print(f"[cloth] proxy welded: {len(proxy.data.vertices)} verts")
     return proxy
+
+
+def _anchor_islands(pinned, islands, zs, ratio: float = 0.08):
+    """给没有任何 pin 的连通岛钉住顶部 ``ratio`` 高度。
+
+    返回 (新增 pin 数, 被补锚的岛数)。多片裙里 Q_0 可能只覆盖主片，
+    其余裙片若没有 pin 会整片自由落体（bug 013）。
+    """
+    added = 0
+    anchored = 0
+    for comp in islands:
+        if any(i in pinned for i in comp):
+            continue
+        anchored += 1
+        zmax = max(zs[i] for i in comp)
+        zmin = min(zs[i] for i in comp)
+        band = (zmax - zmin) * ratio + 1e-6
+        for i in comp:
+            if zs[i] >= zmax - band:
+                pinned.add(i)
+                added += 1
+    return added, anchored
 
 
 def _pin_group(
@@ -211,6 +249,37 @@ def _pin_group(
                 if (proxy.matrix_world @ v.co).z >= floor:
                     pinned.add(v.index)
 
+    # 多片裙：Q_0 只覆盖主片，其余裙片没有 pin，会整片自由落体。
+    # 每个连通岛若一个 pin 都没有，就钉住它自己的顶部 8%。
+    import bmesh
+
+    bm = bmesh.new()
+    bm.from_mesh(proxy.data)
+    bm.verts.ensure_lookup_table()
+    seen: set[int] = set()
+    islands: list[list[int]] = []
+    for v in bm.verts:
+        if v.index in seen:
+            continue
+        stack = [v.index]
+        seen.add(v.index)
+        comp: list[int] = []
+        while stack:
+            i = stack.pop()
+            comp.append(i)
+            for e in bm.verts[i].link_edges:
+                j = e.other_vert(bm.verts[i]).index
+                if j not in seen:
+                    seen.add(j)
+                    stack.append(j)
+        islands.append(comp)
+    bm.free()
+
+    zs_world = [(proxy.matrix_world @ v.co).z for v in proxy.data.vertices]
+    extra, anchored = _anchor_islands(pinned, islands, zs_world)
+    if anchored:
+        print(f"[cloth] pinned {extra} verts on {anchored}/{len(islands)} islands")
+
     for vi in pinned:
         group.add([vi], 1.0, "REPLACE")
     print(
@@ -248,6 +317,9 @@ def _setup_cloth(proxy, pin_group: str, args, start: int, end: int):
         ("quality", args.quality),
         ("mass", args.mass),
         ("bending_stiffness", args.bending),
+        ("tension_stiffness", args.stiffness),
+        ("compression_stiffness", args.stiffness),
+        ("shear_stiffness", args.stiffness),
         ("vertex_group_mass", pin_group),
         ("pin_stiffness", 1.0),
     ):
@@ -273,6 +345,7 @@ def _collision_proxy(
     ratio: float,
     exclude_materials: set[int] | None = None,
     z_max: float | None = None,
+    friction: float = 5.0,
 ):
     import bmesh
 
@@ -311,7 +384,7 @@ def _collision_proxy(
     try:
         cm.settings.thickness_outer = 0.01
         cm.settings.thickness_inner = 0.005
-        cm.settings.cloth_friction = 5.0
+        cm.settings.cloth_friction = friction
     except Exception as exc:
         print(f"[cloth] warn collision: {exc}")
     proxy.hide_render = True
@@ -373,8 +446,16 @@ def _weighted_chains(proxy, chains):
 
 
 def _sample_centroids(proxy, arm, chains, start: int, end: int):
-    """两遍中的第一遍：每帧每根 Q 骨的顶点质心（armature space）。"""
+    """两遍中的第一遍：逐帧采样每根 Q 骨的两样东西。
+
+    - 顶点质心（armature space），用于保真度对比与方向回退；
+    - Kabsch 最优旋转（rest 顶点簇 → 模拟顶点簇），用于烘焙。
+
+    只存质心的话，“质心连线方向”在裙片折叠/拉伸时会失真；Kabsch 直接
+    最小化顶点位置误差，静止帧严格等于单位旋转。
+    """
     import bpy
+    import numpy as np
 
     inv = arm.matrix_world.inverted()
     names = {g.index: g.name for g in proxy.vertex_groups}
@@ -385,11 +466,25 @@ def _sample_centroids(proxy, arm, chains, start: int, end: int):
             if name and g.weight > 0.02:
                 bone_verts.setdefault(name, []).append((v.index, g.weight))
 
+    base = [inv @ (proxy.matrix_world @ v.co) for v in proxy.data.vertices]
+    rest_pts: dict[str, tuple] = {}
+    rest_stats: dict[str, tuple] = {}
+    for bone, items in bone_verts.items():
+        idxs = [i for i, _w in items]
+        ws = np.array([w for _i, w in items], dtype=float)
+        A = np.array([[base[i].x, base[i].y, base[i].z] for i in idxs], dtype=float)
+        rest_pts[bone] = (A, ws.reshape(-1, 1))
+        sr = (A * ws.reshape(-1, 1)).sum(axis=0)
+        rest_stats[bone] = (tuple(float(v) for v in sr), float(ws.sum()))
+
     scene = bpy.context.scene
     frames = list(range(start, end + 1))
     out: dict[str, list[tuple[float, float, float]]] = {
         b: [] for chain in chains for b in chain
     }
+    # 逐骨存二阶矩：M1 = Σw·r·sᵀ、Ss = Σw·s、Sr/W 为常量。
+    # 求解时再按“骨头位置”做 Kabsch，避免绕质心拟合造成的偏移。
+    raw: dict[str, list[tuple | None]] = {b: [] for chain in chains for b in chain}
     t0 = time.monotonic()
     for fi, f in enumerate(frames):
         scene.frame_set(f)
@@ -404,25 +499,79 @@ def _sample_centroids(proxy, arm, chains, start: int, end: int):
         me = ev.to_mesh()
         mw = ev.matrix_world
         coords = [inv @ (mw @ v.co) for v in me.vertices]
+        if fi == 0 or fi == len(frames) - 1:
+            xs = [c.x for c in coords]
+            ys = [c.y for c in coords]
+            zs = [c.z for c in coords]
+            print(
+                f"[cloth] sim bbox f{f}: "
+                f"x {max(xs) - min(xs):.3f} y {max(ys) - min(ys):.3f} "
+                f"z {max(zs) - min(zs):.3f} zmin {min(zs):.3f} "
+                f"(armature units)"
+            )
         for chain in chains:
             for bone in chain:
                 items = bone_verts.get(bone, [])
                 if not items:
                     out[bone].append((0.0, 0.0, 0.0))
+                    raw[bone].append(None)
                     continue
                 wsum = sum(w for _i, w in items) or 1.0
                 x = sum(coords[i].x * w for i, w in items) / wsum
                 y = sum(coords[i].y * w for i, w in items) / wsum
                 z = sum(coords[i].z * w for i, w in items) / wsum
                 out[bone].append((x, y, z))
+
+                pts = rest_pts.get(bone)
+                if pts is None or len(items) < 3:
+                    raw[bone].append(None)
+                    continue
+                try:
+                    A, W = pts
+                    B = np.array(
+                        [[coords[i].x, coords[i].y, coords[i].z] for i, _w in items],
+                        dtype=float,
+                    )
+                    M1 = (A * W).T @ B
+                    Ss = (B * W).sum(axis=0)
+                    raw[bone].append(
+                        (tuple(float(v) for v in M1.ravel()),
+                         tuple(float(v) for v in Ss))
+                    )
+                except Exception:
+                    raw[bone].append(None)
         ev.to_mesh_clear()
     print(f"[cloth] sampled {len(frames)} frames x {len(out)} bones")
-    return frames, out
+    return frames, out, raw, rest_stats
+
+
+def _rest_centroids(proxy, arm, chains):
+    """裙片在 armature 空间的静止质心（不施加骨架变形）。"""
+    inv = arm.matrix_world.inverted()
+    names = {g.index: g.name for g in proxy.vertex_groups}
+    wanted = {b for c in chains for b in c}
+    acc: dict[str, list[float]] = {b: [0.0, 0.0, 0.0, 0.0] for b in wanted}
+    for v in proxy.data.vertices:
+        co = inv @ (proxy.matrix_world @ v.co)
+        for g in v.groups:
+            name = names.get(g.group, "")
+            if name in wanted and g.weight > 0.02:
+                a = acc[name]
+                a[0] += co.x * g.weight
+                a[1] += co.y * g.weight
+                a[2] += co.z * g.weight
+                a[3] += g.weight
+    return {
+        b: (a[0] / a[3], a[1] / a[3], a[2] / a[3]) if a[3] else None
+        for b, a in acc.items()
+    }
 
 
 def _solve_chunk(
     arm, chains, frames, centroids, max_angle_deg: float,
     prev_pose: dict[str, tuple] | None = None, blend: int = 0,
+    rest_cents: dict | None = None, raw: dict | None = None,
+    rest_stats: dict | None = None,
 ):
     """质心 → Q 骨旋转（不写关键帧）。
 
@@ -430,7 +579,8 @@ def _solve_chunk(
     ``blend`` 帧的交叉淡入，避免每段起点跳变。
     """
     import bpy
-    from mathutils import Quaternion, Vector
+    import numpy as np
+    from mathutils import Matrix, Quaternion, Vector
 
     scene = bpy.context.scene
     rest = {b.name: b for b in arm.data.bones}
@@ -438,6 +588,25 @@ def _solve_chunk(
     prev_local: dict[str, tuple | None] = {
         b: (prev_pose or {}).get(b) for chain in chains for b in chain
     }
+    # 静止基准用“质心连线”，不是骨骼方向：Q 骨方向与裙片质心连线平均差
+    # 10.5°（最大 41°），拿骨骼方向做基准会让静止帧凭空旋转，烘焙严重失真。
+    rest_dirs: dict[str, tuple] = {}
+    for chain in chains:
+        for i, bone in enumerate(chain):
+            rb = rest[bone]
+            fallback = (rb.tail_local - rb.head_local).normalized()
+            if rest_cents:
+                a = b = None
+                if i + 1 < len(chain):
+                    a, b = rest_cents.get(bone), rest_cents.get(chain[i + 1])
+                elif i > 0:
+                    a, b = rest_cents.get(chain[i - 1]), rest_cents.get(bone)
+                if a is not None and b is not None:
+                    d = Vector(b) - Vector(a)
+                    if d.length > 1e-9:
+                        rest_dirs[bone] = d.normalized()
+                        continue
+            rest_dirs[bone] = fallback
     out: dict[int, dict[str, tuple]] = {}
 
     for idx, f in enumerate(frames):
@@ -457,12 +626,20 @@ def _solve_chunk(
                 else Quaternion((1, 0, 0, 0))
             )
             pq = parent_pose_q
+            if parent is not None:
+                pmat = arm.pose.bones[parent.name].matrix.copy()
+                head = pmat @ (parent.matrix_local.inverted() @ rest[root].head_local)
+            else:
+                head = rest[root].head_local.copy()
             for i, bone in enumerate(chain):
                 rb = rest[bone]
                 R_rest_b = rb.matrix_local.to_quaternion()
-                rest_dir_world = (rb.tail_local - rb.head_local).normalized()
+                rest_dir_world = Vector(rest_dirs[bone])
                 if i + 1 < len(chain):
                     desired = Vector(centroids[chain[i + 1]][idx]) - Vector(centroids[bone][idx])
+                elif i > 0:
+                    # 链尾骨：延续上一段的切线，否则裙摆末端永远停在静止方向。
+                    desired = Vector(centroids[bone][idx]) - Vector(centroids[chain[i - 1]][idx])
                 else:
                     desired = (rb.tail_local - rb.head_local).copy()
                 if desired.length < 1e-9:
@@ -470,8 +647,50 @@ def _solve_chunk(
                 desired.normalize()
 
                 # 世界/armature 空间的最短弧，保持 rest 的 roll
-                R_delta = rest_dir_world.rotation_difference(desired)
-                R_pose_b = R_delta @ R_rest_b
+                R_extra = None
+                if raw is not None and rest_stats is not None:
+                    seq = raw.get(bone) or []
+                    st = seq[idx] if idx < len(seq) else None
+                    stats = rest_stats.get(bone)
+                    if st is not None and stats is not None:
+                        m1, ss = st
+                        M1 = np.array(m1, dtype=float).reshape(3, 3)
+                        Ss = np.array(ss, dtype=float)
+                        Sr = np.array(stats[0], dtype=float)
+                        wsum = stats[1]
+                        hr = np.array(
+                            (rb.head_local.x, rb.head_local.y, rb.head_local.z)
+                        )
+                        hs = np.array((head.x, head.y, head.z))
+                        H = (
+                            M1
+                            - np.outer(Sr, hs)
+                            - np.outer(hr, Ss)
+                            + wsum * np.outer(hr, hs)
+                        )
+                        try:
+                            U, S, Vt = np.linalg.svd(H)
+                            if S[1] > 1e-10:
+                                R = Vt.T @ U.T
+                                if np.linalg.det(R) < 0:
+                                    Vt = Vt.copy()
+                                    Vt[-1] *= -1.0
+                                    R = Vt.T @ U.T
+                                R_extra = Matrix(
+                                    (
+                                        tuple(R[0]),
+                                        tuple(R[1]),
+                                        tuple(R[2]),
+                                    )
+                                )
+                        except Exception:
+                            R_extra = None
+                if R_extra is not None:
+                    # Kabsch：绕骨头拟合顶点簇（不是绕质心）。
+                    R_pose_b = R_extra.to_quaternion() @ R_rest_b
+                else:
+                    R_delta = rest_dir_world.rotation_difference(desired)
+                    R_pose_b = R_delta @ R_rest_b
                 # pose = parent_pose * (parent_rest^-1 * bone_rest) * local
                 base = pq @ (parent_rest_q.inverted() @ R_rest_b)
                 local = base.inverted() @ R_pose_b
@@ -486,6 +705,10 @@ def _solve_chunk(
                 local = Quaternion((q[3], q[0], q[1], q[2]))
                 pq = base @ local
                 parent_rest_q = R_rest_b
+                if i + 1 < len(chain):
+                    nxt = rest[chain[i + 1]]
+                    offset = R_rest_b.inverted() @ (nxt.head_local - rb.head_local)
+                    head = head + pq @ offset
         out[f] = frame_rot
 
     last = {b: q for b, q in prev_local.items() if q is not None}
@@ -516,6 +739,106 @@ def _write_rotations(arm, rotations: dict[int, dict[str, tuple]]):
             pb.rotation_quaternion = Quaternion((q[3], q[0], q[1], q[2]))
             pb.keyframe_insert("rotation_quaternion", frame=f, group=bone)
     print(f"[cloth] wrote {sum(len(v) for v in rotations.values())} bone keys")
+
+
+def _bake_fidelity(body, arm, chains, frames, centroids, mat_idx=None, assumed_height_m=1.6):
+    """比较“烘焙后原裙片质心”和“布料模拟质心”，单位 mm。
+
+    这是 C4-B 的关键诊断：如果质心误差本身就大，那么 Q 骨烘焙没有忠实
+    复现布料，后面调碰撞参数只是在错误的指标上优化。
+    """
+    import bpy
+
+    inv = arm.matrix_world.inverted()
+    names = {g.index: g.name for g in body.vertex_groups}
+    wanted = {b for c in chains for b in c}
+    # 只统计裙片材质上的顶点：body 上还有 3,044 个非裙片顶点带 Q 权重，
+    # 把它们算进来会让“烘焙质心”系统性偏移（第一版度量就是这样错的）。
+    allowed: set[int] | None = None
+    if mat_idx:
+        allowed = set()
+        for poly in body.data.polygons:
+            if poly.material_index in mat_idx:
+                allowed.update(poly.vertices)
+    bone_verts: dict[str, list[tuple[int, float]]] = {}
+    for v in body.data.vertices:
+        if allowed is not None and v.index not in allowed:
+            continue
+        for g in v.groups:
+            name = names.get(g.group, "")
+            if name in wanted and g.weight > 0.02:
+                bone_verts.setdefault(name, []).append((v.index, g.weight))
+
+    top = max((body.matrix_world @ v.co).z for v in body.data.vertices)
+    mm = assumed_height_m * 1000.0 / top if top > 1e-6 else 1.0
+    scene = bpy.context.scene
+    errs: list[float] = []
+    frame_err: list[float] = []
+    worst = (0.0, "", 0)
+    seg_pairs = [
+        (chain[i], chain[i + 1]) for chain in chains for i in range(len(chain) - 1)
+    ]
+
+    def _sim_len(idx: int) -> float:
+        total = 0.0
+        for a, b in seg_pairs:
+            pa, pb = centroids[a][idx], centroids[b][idx]
+            total += (
+                (pa[0] - pb[0]) ** 2 + (pa[1] - pb[1]) ** 2 + (pa[2] - pb[2]) ** 2
+            ) ** 0.5
+        return total
+
+    rest_len = _sim_len(0) or 1.0
+    frame_stretch: list[float] = []
+    for idx, f in enumerate(frames):
+        scene.frame_set(f)
+        dg = bpy.context.evaluated_depsgraph_get()
+        ev = body.evaluated_get(dg)
+        me = ev.to_mesh()
+        mw = ev.matrix_world
+        coords = [inv @ (mw @ v.co) for v in me.vertices]
+        f_errs: list[float] = []
+        for chain in chains:
+            for bone in chain:
+                items = bone_verts.get(bone)
+                if not items:
+                    continue
+                wsum = sum(w for _i, w in items) or 1.0
+                cx = sum(coords[i].x * w for i, w in items) / wsum
+                cy = sum(coords[i].y * w for i, w in items) / wsum
+                cz = sum(coords[i].z * w for i, w in items) / wsum
+                sx, sy, sz = centroids[bone][idx]
+                err = ((cx - sx) ** 2 + (cy - sy) ** 2 + (cz - sz) ** 2) ** 0.5
+                f_errs.append(err * mm)
+                if err * mm > worst[0]:
+                    worst = (err * mm, bone, f)
+        ev.to_mesh_clear()
+        errs.extend(f_errs)
+        frame_err.append(sum(f_errs) / len(f_errs) if f_errs else 0.0)
+        frame_stretch.append(_sim_len(idx) / rest_len)
+
+    if not errs:
+        print("[cloth] fidelity: no samples")
+        return
+    ordered = sorted(errs)
+    p95 = ordered[int(0.95 * (len(ordered) - 1))]
+    over5 = sum(1 for e in errs if e > 5.0)
+    over10 = sum(1 for e in errs if e > 10.0)
+    print(
+        f"[cloth] fidelity: mean {sum(errs) / len(errs):.2f} mm, "
+        f"p95 {p95:.2f} mm, max {worst[0]:.2f} mm, "
+        f">5mm {over5}/{len(errs)}, >10mm {over10}/{len(errs)}, "
+        f"worst {worst[1]} @ f{worst[2]}"
+    )
+    step = max(1, len(frames) // 8)
+    curve = " ".join(
+        f"f{frames[i]}:{frame_err[i]:.0f}" for i in range(0, len(frames), step)
+    )
+    print(f"[cloth] fidelity curve: {curve} (mm)")
+    s_curve = " ".join(
+        f"f{frames[i]}:{frame_stretch[i]:.2f}" for i in range(0, len(frames), step)
+    )
+    print(f"[cloth] sim stretch: {s_curve} (x rest chain length)")
 
 
 def main() -> int:
@@ -551,13 +874,14 @@ def main() -> int:
     if args.collision_mode == "lower":
         z_max = max((proxy.matrix_world @ v.co).z for v in proxy.data.vertices) + 0.03
         print(f"[cloth] lower-body collision, z_max={z_max:.3f}")
-    _collision_proxy(body, args.proxy_ratio, mat_idx, z_max=z_max)
+    _collision_proxy(body, args.proxy_ratio, mat_idx, z_max=z_max, friction=args.friction)
 
     chains = _weighted_chains(proxy, _bone_chains(arm, args.bones))
     print(f"[cloth] chains={len(chains)} bones={sum(len(c) for c in chains)}")
     if not chains:
         print("error: no skirt bone chains", file=sys.stderr)
         return 2
+    rest_cents = _rest_centroids(proxy, arm, chains)
 
     if args.dry_run:
         print("[cloth] dry-run: setup only")
@@ -566,6 +890,7 @@ def main() -> int:
     if args.segment and args.segment > 0:
         seg = max(2, int(args.segment))
         rotations: dict[int, dict[str, tuple]] = {}
+        seg_data: list[tuple[list[int], dict, list[list[str]]]] = []
         prev_pose = None
         f = start
         while f <= end:
@@ -575,18 +900,22 @@ def main() -> int:
                 proxy = _make_proxy(body, "SkirtCloth", mat_idx)
                 pin = _pin_group(proxy, arm, args.bones, args.pin_weight, args.pin_top_ratio)
                 _setup_cloth(proxy, pin, args, f, e)
-                _collision_proxy(body, args.proxy_ratio, mat_idx, z_max=z_max)
+                _collision_proxy(body, args.proxy_ratio, mat_idx, z_max=z_max, friction=args.friction)
                 seg_chains = _weighted_chains(proxy, _bone_chains(arm, args.bones))
             else:
                 seg_chains = chains
             print(f"[cloth] segment {f}..{e} chains={len(seg_chains)}")
-            frames, cents = _sample_centroids(proxy, arm, seg_chains, f, e)
+            frames, cents, raw, rstats = _sample_centroids(proxy, arm, seg_chains, f, e)
             chunk, prev_pose = _solve_chunk(
                 arm, seg_chains, frames, cents, args.max_angle_deg,
                 prev_pose=prev_pose,
                 blend=args.segment_blend if prev_pose else 0,
+                rest_cents=rest_cents,
+                raw=raw,
+                rest_stats=rstats,
             )
             rotations.update(chunk)
+            seg_data.append((frames, cents, seg_chains))
             for name in ("SkirtCloth", "BodyCollision"):
                 ob = bpy.data.objects.get(name)
                 if ob is not None:
@@ -602,9 +931,19 @@ def main() -> int:
         # 5640 帧的 rigid body cache，bake_all 会连它一起烘。布料在顺序帧推进时
         # 会自己填充内存 cache，采样一遍即可。
         print("[cloth] sampling (sequential frame stepping drives the cloth) ...")
-        frames, centroids = _sample_centroids(proxy, arm, chains, start, end)
-        rotations, _ = _solve_chunk(arm, chains, frames, centroids, args.max_angle_deg)
+        frames, centroids, raw, rstats = _sample_centroids(proxy, arm, chains, start, end)
+        rotations, _ = _solve_chunk(
+            arm, chains, frames, centroids, args.max_angle_deg,
+            rest_cents=rest_cents,
+            raw=raw,
+            rest_stats=rstats,
+        )
         _write_rotations(arm, rotations)
+        seg_data = [(frames, centroids, chains)]
+
+    if args.fidelity:
+        for frames, cents, seg_chains in seg_data:
+            _bake_fidelity(body, arm, seg_chains, frames, cents, mat_idx=mat_idx)
 
     # 布料代理只用于采样；成品由 Q 骨驱动原网格。删掉代理，避免渲染时重复模拟。
     for name in ("SkirtCloth", "BodyCollision"):

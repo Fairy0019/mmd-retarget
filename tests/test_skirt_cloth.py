@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 # SPDX-License-Identifier: GPL-3.0-or-later
 """skirt_cloth 的碰撞设置回归测试（纯 Python，不需要 bpy）。
 
@@ -65,3 +65,27 @@ def test_collision_settings_missing_raises():
     tool = _load_tool()
     with pytest.raises(RuntimeError):
         tool._apply_collision_settings(_Modifier(with_collision=False), 0.01, False)
+
+
+def test_anchor_islands_pins_top_of_unpinned_islands():
+    tool = _load_tool()
+    # 岛 A 已有 pin；岛 B/C 各 4 个顶点，z 从 0 到 3
+    islands = [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11]]
+    zs = [3.0, 2.0, 1.0, 0.0] * 3
+    pinned = {0}
+    added, anchored = tool._anchor_islands(pinned, islands, zs)
+    assert anchored == 2
+    # 每个未锚岛只钉最高处（band = 3*0.08 = 0.24 → 只有 z=3.0）
+    assert {4, 8} <= pinned
+    assert 7 not in pinned and 11 not in pinned
+    assert added == 2
+
+
+def test_anchor_islands_keeps_fully_pinned_island_untouched():
+    tool = _load_tool()
+    islands = [[0, 1, 2, 3]]
+    zs = [3.0, 2.0, 1.0, 0.0]
+    pinned = {0, 1}
+    added, anchored = tool._anchor_islands(pinned, islands, zs)
+    assert (added, anchored) == (0, 0)
+    assert pinned == {0, 1}

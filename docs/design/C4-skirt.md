@@ -52,20 +52,26 @@ blender -b scene.blend --python tools/skirt_cloth.py -- \
 | 参数 | 作用 |
 |---|---|
 | `--collision-mode full/lower` | 全身碰撞代理 / 只保留腰部以下（实验） |
-| `--collision-distance` | 布料与碰撞体的最小间距 |
+| `--collision-distance` | 布料与碰撞体的最小间距（2026-12-01 前是空开关） |
 | `--pin-top-ratio` | 在 Q_0 权重之外再 pin 裙片顶部比例 |
-| `--self-collision` | 开启布料自碰撞 |
+| `--self-collision` | 开启布料自碰撞（同样曾是空开关，修复后有效） |
 | `--proxy-ratio` | 身体碰撞代理的 decimate 比例 |
+| `--stiffness` | 张力/压缩/剪切刚度（默认 15） |
+| `--friction` | 布料与碰撞体摩擦（默认 5） |
+| `--fidelity` | 打印烘焙质心误差 + 逐帧曲线（mm） |
 
 **做法**
 
-1. 复制裙片面 → `SkirtCloth` 代理；
-2. 腰部顶点（Q 根骨权重）设为 pin 组；
-3. Cloth 参数：quality / mass / bending / collision distance；
+1. 复制裙片面 → `SkirtCloth` 代理，**焊接分裂顶点**（MMD 网格按 UV/法线拆点）；
+2. 腰部顶点（Q 根骨权重）设为 pin 组；**每个连通岛若无 pin，自动钉顶部 8%**；
+3. Cloth 参数：quality / mass / bending / stiffness / collision distance；
 4. 身体用低模 + Collision 代理（不用 63k 顶点原网格）；
 5. 顺序推进帧（`bake_all` 会连带烘焙 447 刚体的 5640 帧 cache，已避开）；
-6. 两遍采样：先读每帧 Q 骨质心，再解算 Q 骨旋转写入 Action；
+6. 逐帧采样每根 Q 骨的顶点二阶矩，用绕骨头的 Kabsch 拟合旋转写入 Action；
 7. 删除代理，保存 .blend（原网格由 Q 骨驱动）。
+
+> 2026-12-01 之前的所有布料结果都是在“未焊接 + 17 个岛无 pin”的爆炸模拟上
+> 得出的（[bug 013](../bugs/013-cloth-islands-explosion.md)），不要再引用。
 
 **已验证**：5 帧冒烟（链路、Q 键、代理清理、范围恢复）；
 300 帧验收**未通过**（报告 34：best high 20 > 原始 17，后段漂移）。
@@ -81,6 +87,8 @@ blender -b scene.blend --python tools/skirt_cloth.py -- \
 ## 验收（两条路线共用）
 
 - 30 秒样本 + 全片抽样：`leg-skirt` 的 `high` 不高于原始；
+- **必须用 step 1 验收**：step 5 会漏掉 60–75% 的 high（2026-12-01 实测：
+  原始 17 → 77，布料 4 → 26）；
 - 可见性：最终机位下无可见穿透；
 - 裙摆轮廓在转身/抬腿时没有“贴腿”或“炸开”；
 - 与原始动作对比的 contact sheet 人工确认。

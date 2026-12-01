@@ -33,6 +33,7 @@
 | [010](010-cloth-quaternion-space.md) | 布料烘焙四元数顺序/空间混用 | **极高** | 已修 | C4-B 全部 Q 骨输出、裙子消失 |
 | [011](011-cloth-collision-includes-skirt.md) | 碰撞代理包含裙片自身 | 高 | 已修 | C4-B 全部结果、裙摆塌回腰部 |
 | [012](012-cloth-collision-distance-noop.md) | `--collision-distance` / `--self-collision` 空开关 | 高 | 已修 | 报告 34/36 全部“间距”结论、报告 37 |
+| [013](013-cloth-islands-explosion.md) | 裙片布料模拟爆炸（未锚定岛 + 分裂顶点） | **极高** | 已修 | 报告 34/36/37 全部布料结果 |
 
 严重度按“错了会不会静默产生错误结果”排；能直接崩的反而低。
 
