@@ -104,3 +104,30 @@ def test_self_distance_clamped():
     mod = _Modifier()
     tool._apply_collision_settings(mod, 0.005, True, 0.0001)
     assert mod.collision_settings.self_distance_min == 0.001
+
+
+class _Mat:
+    def __init__(self, name):
+        self.name = name
+
+
+class _Slot:
+    def __init__(self, name):
+        self.material = _Mat(name)
+
+
+class _Obj:
+    def __init__(self, names):
+        self.material_slots = [_Slot(n) for n in names]
+
+
+def test_material_keyword_is_substring_by_default():
+    tool = _load_tool()
+    obj = _Obj(["裙", "裙内", "裙+", "体"])
+    assert tool._skirt_material_indices(obj, ["裙"]) == {0, 1, 2}
+
+
+def test_material_exact_match():
+    tool = _load_tool()
+    obj = _Obj(["裙", "裙内", "裙+", "体"])
+    assert tool._skirt_material_indices(obj, ["裙"], exact=True) == {0}
