@@ -34,7 +34,9 @@
 step 1 → leg 63 / high 19 / 可见 19 / max 55.44。与参考
 65/19/19/55.98 在 ±3 条容差内；但仍剩 19 条 high。详见
 [`a02-leg-weights.md`](../reports/a02-leg-weights.md)。
-下一步先补 high 帧（f254–f269）视觉对比，再决定 0.45/0.5 或 A3。
+high 帧视觉闸门已完成（[a03](../reports/a03-high-frame-visual.md)）：
+通过，仅 f254 左裙摆轻微跟腿；A2 0.4 作为 A 线基线候选，
+下一步跑全片稳定性抽检。
 
 ## 3. 验收口径
 
