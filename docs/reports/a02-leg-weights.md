@@ -63,6 +63,10 @@ A2 0.4 达到当前验收口径（high ≤20、可见 high ≤20、max ≤60.84�
 > [`a03-high-frame-visual.md`](a03-high-frame-visual.md)。结论为通过，
 > 仅 f254 左裙摆轻微跟腿，无炸开/尖角。
 
+> 2026-12-03 全片 step 5 抽检：A1 high 122 → A2 68（new 10 / fixed 64），
+> 仍剩 68 条 high，不能直接收片；见
+> [`a04-full-film.md`](a04-full-film.md)。
+
 ## 4. 近景
 
 - [`leg040_00100.png`](a02/leg040_00100.png)
