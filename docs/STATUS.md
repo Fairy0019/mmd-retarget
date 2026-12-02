@@ -150,6 +150,7 @@ blender -b q10_dist15.blend --python tools/blender_validate.py -- \
 - [x] 安装 zip 构建脚本 `tools/build_blender_extension.py`；
 - [x] profile 覆盖率预览 / 缺失语义提示（89/97，缺 8）；
 - [x] 报告面板内 summary（records / high / visible high / max）；
+- [x] Blender 5.2.2 构建/安装/vendored 管线/独立验证冒烟（报告 40）；
 - [ ] 预设下拉（默认 / 小体型 / 大体型 / 男性待验证）；
 - [ ] 30 分钟真实用户验收；
 - [ ] 图文教程 + 无版权示例。

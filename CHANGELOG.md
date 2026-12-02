@@ -1,14 +1,18 @@
-# Changelog
+﻿# Changelog
 
 ## Unreleased
 
 - 新增 `src/mmd_retarget/pipeline.py`：文件级一键管线（profile → canonical
   → retarget → 头发物理 → final.vmd + `run.json`）
 - 新增 `blender_addon/mmd_retarget_tools/`：Blender 面板/Operator，
-  支持一键管线、独立进程穿模验证、结果导入；路线 B MVP
+  支持一键管线、独立进程穿模验证、结果导入；产品化 MVP
 - 新增 `tools/build_blender_extension.py`：构建可安装扩展 zip
 - 新增 `docs/BLENDER_TOOL.md`：安装、使用、30 分钟验收清单
-- 测试：**103 passed**
+- Blender 5.2.2 冒烟通过（报告 40）：构建/安装/注册正常；vendored 管线
+  150 帧 1.7 s、10,619 骨帧；独立验证 56 records、0.7 s
+- 新增 `tests/test_addon_build.py` 构建冒烟测试
+- 文档去歧义：Blender MVP 报告 37 → 39；产品化路线不再使用“路线 B”
+- 测试：**104 passed**
 
 ## 0.1.2 — 2026-12-01
 
