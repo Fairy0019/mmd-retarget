@@ -110,7 +110,7 @@ A2: 复制 A1 → add_leg_weights.py --max-weight 0.4
 1. 冻结 A2 0.4，不再调 0.3/0.35/0.4/0.45，不再做顶点遮罩；
 2. ~~P0（f1356/f3271）最终镜头检查~~ **已完成，通过**（见第 5 节）；
 3. ~~P1 18 条逐帧镜头检查~~ **已完成，通过**；
-4. P2 24 条做 contact sheet 抽检；
+4. ~~P2 24 条做 contact sheet 抽检~~ **已完成，通过**（见第 6 节）；
 5. known/hidden/P3 接受，记录在案；
 6. A3 弹簧骨、A4 轻量物理不再阻塞本方向。
 
@@ -139,9 +139,31 @@ A2: 复制 A1 → add_leg_weights.py --max-weight 0.4
 **判定：P0/P1 最终镜头检查通过，不需要镜头规避。**
 这是 clay 几何检查；最终 beauty render 仍需按正常流程抽检。
 
-P2 的 24 条仍按 contact sheet 抽检；known/hidden/P3 接受。
+## 6. P2 contact sheet 抽检（2026-12-07）
 
-## 6. 复现
+P2 共 24 条、21 个唯一 VMD 帧。用最终机位 `机位_近景` 渲染：
+
+- 21 帧全图：480×600，Cycles CPU，8 samples，clay；
+- 深度最大的 4 帧做 960×1200 高分辨率裁剪：
+  - VMD 3281 → Blender 3282（49.3 mm）
+  - VMD 3031 → Blender 3032（48.8 mm）
+  - VMD 2186 → Blender 2187（48.0 mm）
+  - VMD 5301 → Blender 5302（47.9 mm）
+
+结果：
+
+- 21 帧在最终机位下都没有肉眼可见的 leg–skirt 穿出；
+- 4 个高分辨率帧裙摆覆盖完整，没有尖角/贴腿；
+- P2 不需要镜头规避，也不需要返工。
+
+图：
+
+- [`p2_contact.png`](a08/camera/p2_contact.png)：21 帧全图
+- [`p2_highres_crops.png`](a08/camera/p2_highres_crops.png)：4 个最深深度的裁剪
+
+**判定：P2 抽检通过。** known/hidden/P3 接受；P0/P1/P2 全部完成镜头检查。
+
+## 7. 复现
 
 ```bash
 # A2 全片 step 5
