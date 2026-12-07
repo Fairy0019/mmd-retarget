@@ -53,8 +53,9 @@
 - **A8 收口**：接受 A2 0.4 + 3 个热点；P0/P1/P2 最终镜头抽检全部通过；
   见 [a08-accept-hotspots.md](../reports/a08-accept-hotspots.md)。
 - **A9 分析**：层级/UV 岛遮罩**不适用**——3 个热点都在裙片组件的
-  开放边界上（距边界 0），没有可独立作用的中间粒度；见
-  [a09-layer-mask.md](../reports/a09-layer-mask.md)。
+  开放边界上（距边界 0），没有可独立作用的中间粒度；A9 已归档，见
+  [a09-layer-mask.md](../reports/a09-layer-mask.md) 和
+  [总结报告 a10](../reports/a10-a9-closeout.md)。
 - 已具备的输入：报告 38 的 +2.5 cm 变体、`mmd-vision/tools/expand_skirt.py`。
 
 ### 下一步（2026-12-02 起）
